@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yap-to-Plan | AI Idea Organizer</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242e;
+      --text: #eef1f6;
+      --muted: #98a2b3;
+      --accent: #6ea8fe;
+      --accent-hover: #8bb9fe;
+      --danger: #f87171;
+      --border: #2a313e;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+    .brand {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: 0.15s;
+    }
+    .btn:hover { background: #29303d; }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1220;
+      border: none;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-danger { color: var(--danger); border-color: rgba(248,113,113,0.3); }
+
+    .topic-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .topic-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .topic-item:hover { background: var(--panel-2); color: var(--text); }
+    .topic-item.active { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .topic-del {
+      opacity: 0;
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .topic-item:hover .topic-del { opacity: 1; }
+
+    /* Main Area */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+    }
+    .topic-title-input {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1.2rem;
+      font-weight: 700;
+      outline: none;
+      width: 100%;
+    }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .pane {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pane-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pane-body {
+      padding: 16px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    /* Rendered Notes */
+    .category-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .category-card h3 {
+      margin: 0 0 10px 0;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    .category-card ul {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .category-card li {
+      line-height: 1.45;
+      font-size: 0.93rem;
+    }
+    .changelog {
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: var(--panel-2);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+    }
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.93rem;
+      text-align: center;
+      margin-top: 40px;
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      width: 420px;
+      max-width: 92vw;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 1.1rem; }
+    .modal label { font-size: 0.85rem; color: var(--muted); }
+    .modal input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      margin-top: 4px;
+    }
+    .status { font-size: 0.85rem; color: var(--muted); }
+
+    @media (max-width: 850px) {
+      body { flex-direction: column; height: auto; min-height: 100vh; overflow-y: auto; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+      .pane { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span>Yap-to-Plan</span>
+      <button class="btn" id="settingsBtn" title="API Key Settings">⚙️</button>
+    </div>
+    <button class="btn btn-primary" id="newTopicBtn">+ New Topic</button>
+    <div class="topic-list" id="topicList"></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <input type="text" class="topic-title-input" id="topicTitle" placeholder="Untitled Topic" />
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="copyBtn">Copy Notes</button>
+        <button class="btn btn-danger" id="clearNotesBtn">Reset Topic</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <!-- Left: Brain Dump Input -->
+      <div class="pane">
+        <div class="pane-header">
+          <span>New Yap / Update</span>
+          <span id="statusText" class="status">Ready</span>
+        </div>
+        <div class="pane-body">
+          <textarea id="yapInput" placeholder="Paste your messy idea dump or updates here...&#10;&#10;Example: 'so for dinner we're actually doing pizza instead of pasta, also need to invite Sam and get soda'"></textarea>
+          <button class="btn btn-primary" id="organizeBtn">Organize &amp; Merge</button>
+        </div>
+      </div>
+
+      <!-- Right: Organized Live Notes -->
+      <div class="pane">
+        <div class="pane-header">
+          <span>Organized Master Notes</span>
+          <span id="lastUpdated" class="status"></span>
+        </div>
+        <div class="pane-body" id="notesOutput"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>API Settings</h2>
+      <div>
+        <label for="apiKeyInput">Gemini API Key (saved only in your browser)</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." />
+      </div>
+      <div>
+        <label for="modelInput">Model</label>
+        <input type="text" id="modelInput" value="gemini-2.5-flash" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+        <button class="btn" id="closeSettingsBtn">Close</button>
+        <button class="btn btn-primary" id="saveSettingsBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "yap_to_plan_topics_v1";
+    const KEY_STORAGE = "yap_to_plan_api_key";
+    const MODEL_STORAGE = "yap_to_plan_model";
+
+    let topics = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let activeId = topics[0]?.id || null;
+
+    if (topics.length === 0) {
+      createTopic("My First Idea");
+    }
+
+    // Elements
+    const topicListEl = document.getElementById("topicList");
+    const topicTitleEl = document.getElementById("topicTitle");
+    const yapInputEl = document.getElementById("yapInput");
+    const notesOutputEl = document.getElementById("notesOutput");
+    const statusTextEl = document.getElementById("statusText");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+    const organizeBtn = document.getElementById("organizeBtn");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(topics));
+    }
+
+    function getActive() {
+      return topics.find(t => t.id === activeId);
+    }
+
+    function createTopic(title = "New Topic") {
+      const topic = {
+        id: crypto.randomUUID(),
+        title,
+        categories: [], // [{ name: string, items: string[] }]
+        lastChanges: "",
+        updatedAt: null
+      };
+      topics.unshift(topic);
+      activeId = topic.id;
+      save();
+      render();
+    }
+
+    function deleteTopic(id) {
+      topics = topics.filter(t => t.id !== id);
+      if (activeId === id) activeId = topics[0]?.id || null;
+      if (topics.length === 0) createTopic("My First Idea");
+      save();
+      render();
+    }
+
+    function render() {
+      // Sidebar
+      topicListEl.innerHTML = "";
+      topics.forEach(t => {
+        const div = document.createElement("div");
+        div.className = "topic-item" + (t.id === activeId ? " active" : "");
+        const span = document.createElement("span");
+        span.textContent = t.title || "Untitled";
+        span.style.overflow = "hidden";
+        span.style.textOverflow = "ellipsis";
+        span.style.whiteSpace = "nowrap";
+
+        const del = document.createElement("button");
+        del.className = "topic-del";
+        del.textContent = "✕";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`Delete "${t.title}"?`)) deleteTopic(t.id);
+        };
+
+        div.onclick = () => { activeId = t.id; render(); };
+        div.appendChild(span);
+        div.appendChild(del);
+        topicListEl.appendChild(div);
+      });
+
+      const active = getActive();
+      if (!active) return;
+
+      topicTitleEl.value = active.title;
+      lastUpdatedEl.textContent = active.updatedAt ? `Updated ${active.updatedAt}` : "";
+
+      notesOutputEl.innerHTML = "";
+      if (active.lastChanges) {
+        const log = document.createElement("div");
+        log.className = "changelog";
+        log.textContent = "Latest update: " + active.lastChanges;
+        notesOutputEl.appendChild(log);
+      }
+
+      if (!active.categories || active.categories.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No notes yet. Paste a yap on the left and hit Organize & Merge!";
+        notesOutputEl.appendChild(empty);
+        return;
+      }
+
+      active.categories.forEach(cat => {
+        const card = document.createElement("div");
+        card.className = "category-card";
+        const h3 = document.createElement("h3");
+        h3.textContent = cat.name;
+        const ul = document.createElement("ul");
+        cat.items.forEach(item => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          ul.appendChild(li);
+        });
+        card.appendChild(h3);
+        card.appendChild(ul);
+        notesOutputEl.appendChild(card);
+      });
+    }
+
+    // Events
+    document.getElementById("newTopicBtn").onclick = () => createTopic("New Topic");
+
+    topicTitleEl.oninput = (e) => {
+      const active = getActive();
+      if (active) {
+        active.title = e.target.value;
+        save();
+        render();
+      }
+    };
+
+    document.getElementById("clearNotesBtn").onclick = () => {
+      const active = getActive();
+      if (!active) return;
+      if (confirm("Clear all organized notes for this topic?")) {
+        active.categories = [];
+        active.lastChanges = "";
+        active.updatedAt = null;
+        save();
+        render();
+      }
+    };
+
+    document.getElementById("copyBtn").onclick = async () => {
+      const active = getActive();
+      if (!active || active.categories.length === 0) return;
+      const md = `# ${active.title}\n\n` + active.categories
+        .map(c => `## ${c.name}\n` + c.items.map(i => `- ${i}`).join("\n"))
+        .join("\n\n");
+      await navigator.clipboard.writeText(md);
+      statusTextEl.textContent = "Copied Markdown!";
+      setTimeout(() => statusTextEl.textContent = "Ready", 1800);
+    };
+
+    // Modal
+    const modal = document.getElementById("settingsModal");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const modelInput = document.getElementById("modelInput");
+    document.getElementById("settingsBtn").onclick = () => {
+      apiKeyInput.value = localStorage.getItem(KEY_STORAGE) || "";
+      modelInput.value = localStorage.getItem(MODEL_STORAGE) || "gemini-2.5-flash";
+      modal.classList.add("open");
+    };
+    document.getElementById("closeSettingsBtn").onclick = () => modal.classList.remove("open");
+    document.getElementById("saveSettingsBtn").onclick = () => {
+      localStorage.setItem(KEY_STORAGE, apiKeyInput.value.trim());
+      localStorage.setItem(MODEL_STORAGE, modelInput.value.trim() || "gemini-2.5-flash");
+      modal.classList.remove("open");
+    };
+
+    // Core AI Merge Logic
+    organizeBtn.onclick = async () => {
+      const active = getActive();
+      const yap = yapInputEl.value.trim();
+      const apiKey = localStorage.getItem(KEY_STORAGE);
+      const model = localStorage.getItem(MODEL_STORAGE) || "gemini-2.5-flash";
+
+      if (!apiKey) {
+        modal.classList.add("open");
+        return;
+      }
+      if (!yap) return;
+
+      organizeBtn.disabled = true;
+      statusTextEl.textContent = "Organizing & merging...";
+
+      const systemPrompt = `You are a precise idea organizer and state-merger.
+You will receive:
+1. EXISTING_NOTES (JSON array of categories and bullet items)
+2. NEW_YAP (raw, messy brain-dump from the user)
+
+Your job:
+- Keep ALL still-relevant details from EXISTING_NOTES and add everything from NEW_YAP.
+- Expand vague points slightly so each bullet is clear, specific, and useful, without inventing fake facts.
+- Deduplicate repeated ideas and combine related points cleanly.
+- If NEW_YAP contradicts, updates, or replaces something in EXISTING_NOTES (for example: dinner changed from pasta to pizza), REMOVE the old outdated detail and REPLACE it with the new one.
+- Organize bullets into clean, logical categories.
+- Return ONLY valid JSON matching this exact schema:
+{
+  "title": "Short descriptive topic title if current title is generic, otherwise keep it",
+  "categories": [
+    { "name": "Category Name", "items": ["clear detailed bullet 1", "clear detailed bullet 2"] }
+  ],
+  "changesSummary": "One concise sentence describing what was added, merged, or replaced."
+}`;
+
+      const userContent = `CURRENT_TITLE: ${active.title}
+EXISTING_NOTES: ${JSON.stringify(active.categories)}
+NEW_YAP: ${yap}`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: userContent }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`API error (${res.status}): ${errText}`);
+        }
+
+        const data = await res.json();
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawText);
+
+        if (Array.isArray(parsed.categories)) {
+          active.categories = parsed.categories;
+        }
+        if (parsed.title && (active.title === "New Topic" || active.title === "My First Idea")) {
+          active.title = parsed.title;
+        }
+        active.lastChanges = parsed.changesSummary || "Updated notes.";
+        active.updatedAt = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+        yapInputEl.value = "";
+        save();
+        render();
+        statusTextEl.textContent = "Merged!";
+      } catch (err) {
+        console.error(err);
+        alert("Something went wrong: " + err.message);
+        statusTextEl.textContent = "Error";
+      } finally {
+        organizeBtn.disabled = false;
+        setTimeout(() => { if (statusTextEl.textContent === "Merged!") statusTextEl.textContent = "Ready"; }, 2000);
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
