@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GridCraft — Baseplate & Layout Designer</title>
+  <title>GridCraft Studio — 4100×4100 Baseplate & Layout Builder</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
@@ -19,6 +19,7 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
         },
       },
@@ -26,10 +27,10 @@
   </script>
 
   <style>
-    /* Custom subtle scrollbars for workspace & inspector */
+    /* Custom scrollbars for light studio panels */
     ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
     }
     ::-webkit-scrollbar-track {
       background: transparent;
@@ -42,1435 +43,1710 @@
       background: #94a3b8;
     }
 
-    /* Prevent unwanted text selection during drag/resize */
     .no-select {
       user-select: none;
       -webkit-user-select: none;
     }
 
-    /* Subtle checkerboard backdrop for workspace area */
-    .workspace-bg {
-      background-color: #f1f5f9;
-      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
-      background-size: 20px 20px;
-    }
-
-    /* Resize handle styling */
-    .resize-handle {
-      position: absolute;
-      width: 10px;
-      height: 10px;
-      background: #ffffff;
-      border: 2px solid #2563eb;
-      border-radius: 9999px;
-      z-index: 30;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-      transition: transform 0.1s ease;
-    }
-    .resize-handle:hover {
-      transform: scale(1.25);
-    }
-
-    /* Smooth range input */
     input[type="range"] {
       accent-color: #2563eb;
     }
+
+    /* Hide number input spinners for cleaner studio look */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.5;
+    }
   </style>
 </head>
-<body class="font-sans bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+<body class="bg-slate-50 text-slate-900 font-sans h-screen w-screen overflow-hidden flex flex-col no-select">
 
-  <!-- TOP TOOLBAR -->
-  <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-40 shadow-sm">
-    <!-- Brand -->
-    <div class="flex items-center gap-2.5 shrink-0">
-      <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
-        <i class="fa-solid fa-table-cells-large text-sm"></i>
+  <!-- TOP STUDIO TOOLBAR -->
+  <header class="h-13 bg-white/95 border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Left: Brand + Mode Switcher -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-600/20 shrink-0">
+        <i class="fa-solid fa-border-all text-white text-sm"></i>
       </div>
-      <div class="hidden sm:block leading-tight">
-        <h1 class="text-sm font-bold text-slate-900 tracking-tight">GridCraft</h1>
-        <p class="text-[11px] text-slate-500">Baseplate Designer</p>
+      <div class="hidden md:block leading-tight mr-1">
+        <div class="text-sm font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
+          GridCraft <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">4100 Max</span>
+        </div>
+        <div class="text-[11px] text-slate-500">Canvas Baseplate & Piece Planner</div>
+      </div>
+
+      <!-- Tool Mode Segmented Control -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 gap-0.5">
+        <button id="toolSelect" title="Select, Move & Resize Pieces (V)"
+          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition">
+          <i class="fa-solid fa-arrow-pointer text-[11px]"></i>
+          <span class="hidden sm:inline">Select</span>
+        </button>
+        <button id="toolDraw" title="Drag on Grid to Create Piece or Click to Stamp (R)"
+          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition">
+          <i class="fa-solid fa-vector-square text-[11px]"></i>
+          <span class="hidden sm:inline">Draw / Stamp</span>
+        </button>
+        <button id="toolPan" title="Pan Canvas (H or Space + Drag or Middle Click)"
+          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition">
+          <i class="fa-solid fa-hand text-[11px]"></i>
+          <span class="hidden sm:inline">Pan</span>
+        </button>
       </div>
     </div>
 
-    <!-- Center Tools -->
-    <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1">
-      <!-- Add Rectangle -->
-      <button id="btnAddRect" title="Add Rectangle"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-medium shadow-sm transition shrink-0">
-        <i class="fa-regular fa-square"></i>
-        <span class="hidden md:inline">Add Rect</span>
+    <!-- Center: Quick Create, Snap, Grid, History, Zoom -->
+    <div class="flex items-center gap-1.5 overflow-x-auto py-0.5">
+      <button id="btnQuickAddRect" title="Add Configured Rectangle"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium shadow-2xs transition shrink-0">
+        <i class="fa-regular fa-square text-blue-600"></i>
+        <span class="hidden lg:inline">+ Rect</span>
+      </button>
+      <button id="btnQuickAddSquare" title="Add Configured Square (N×N)"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium shadow-2xs transition shrink-0">
+        <i class="fa-solid fa-square text-indigo-600"></i>
+        <span class="hidden lg:inline">+ Square</span>
       </button>
 
-      <!-- Add Square -->
-      <button id="btnAddSquare" title="Add Square"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-medium shadow-sm transition shrink-0">
-        <i class="fa-solid fa-square"></i>
-        <span class="hidden md:inline">Add Square</span>
-      </button>
+      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
 
-      <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
-
-      <!-- Snap to Grid Toggle -->
-      <button id="btnSnapToggle" title="Toggle Snap to Grid"
+      <!-- Snap Toggle -->
+      <button id="btnToggleSnap" title="Snap to Integer Grid (S)"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700">
         <i class="fa-solid fa-magnet text-[11px]"></i>
-        <span class="hidden lg:inline">Snap</span>
+        <span class="hidden xl:inline">Snap</span>
       </button>
 
-      <!-- Grid Visibility Toggle -->
-      <button id="btnGridToggle" title="Toggle Grid Lines"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100">
-        <i class="fa-solid fa-border-all text-[11px]"></i>
-        <span class="hidden lg:inline">Grid</span>
+      <!-- Grid Lines Toggle -->
+      <button id="btnToggleGrid" title="Toggle Grid Lines (G)"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-50 border-blue-200 text-blue-700">
+        <i class="fa-solid fa-grid-2 text-[11px]"></i>
+        <span class="hidden xl:inline">Grid</span>
       </button>
 
-      <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
 
       <!-- Undo / Redo -->
-      <button id="btnUndo" title="Undo (Ctrl+Z)"
-        class="p-1.5 w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 flex items-center justify-center transition shrink-0">
+      <button id="btnUndo" title="Undo (Ctrl+Z)" disabled
+        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none border border-slate-200 text-slate-700 flex items-center justify-center transition shrink-0">
         <i class="fa-solid fa-rotate-left text-xs"></i>
       </button>
-      <button id="btnRedo" title="Redo (Ctrl+Y)"
-        class="p-1.5 w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 flex items-center justify-center transition shrink-0">
+      <button id="btnRedo" title="Redo (Ctrl+Y)" disabled
+        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none border border-slate-200 text-slate-700 flex items-center justify-center transition shrink-0">
         <i class="fa-solid fa-rotate-right text-xs"></i>
       </button>
 
-      <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
 
       <!-- Zoom Controls -->
-      <div class="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200 shrink-0">
+      <div class="flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5 shrink-0">
         <button id="btnZoomOut" title="Zoom Out"
           class="w-7 h-7 rounded-md hover:bg-white text-slate-700 flex items-center justify-center transition">
           <i class="fa-solid fa-minus text-[10px]"></i>
         </button>
-        <span id="zoomLabel" class="text-[11px] font-semibold text-slate-700 px-2 min-w-[44px] text-center">100%</span>
+        <button id="btnZoomReset" title="Reset Zoom (100%)"
+          class="px-2 text-[11px] font-mono font-medium text-slate-800 hover:text-slate-950 min-w-[52px] text-center transition">
+          100%
+        </button>
         <button id="btnZoomIn" title="Zoom In"
           class="w-7 h-7 rounded-md hover:bg-white text-slate-700 flex items-center justify-center transition">
           <i class="fa-solid fa-plus text-[10px]"></i>
         </button>
+        <button id="btnFitScreen" title="Fit Baseplate to Screen (F)"
+          class="px-2 h-7 rounded-md hover:bg-white text-[11px] font-semibold text-blue-600 hover:text-blue-700 transition border-l border-slate-200 ml-0.5">
+          Fit
+        </button>
       </div>
     </div>
 
-    <!-- Right Actions -->
+    <!-- Right: JSON Import/Export & Sidebar Toggle -->
     <div class="flex items-center gap-1.5 shrink-0">
-      <!-- Save / Load JSON -->
-      <button id="btnSaveJson" title="Save Layout (JSON)"
-        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-        <i class="fa-solid fa-floppy-disk"></i>
-        <span class="hidden xl:inline">Save</span>
+      <button id="btnExportJson" title="Export Layout as JSON"
+        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition">
+        <i class="fa-solid fa-file-export text-[11px] text-slate-500"></i>
+        <span class="hidden xl:inline">Export</span>
       </button>
-      <button id="btnLoadJson" title="Load Layout (JSON)"
-        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-        <i class="fa-solid fa-folder-open"></i>
-        <span class="hidden xl:inline">Load</span>
+      <button id="btnImportJson" title="Import Layout JSON"
+        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition">
+        <i class="fa-solid fa-file-import text-[11px] text-slate-500"></i>
+        <span class="hidden xl:inline">Import</span>
       </button>
-      <input type="file" id="fileLoadInput" accept=".json" class="hidden" />
+      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
 
-      <!-- Export PNG -->
-      <button id="btnExportPng" title="Export as PNG"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition">
-        <i class="fa-solid fa-download"></i>
-        <span class="hidden md:inline">Export PNG</span>
-      </button>
-
-      <!-- Toggle Inspector Sidebar -->
-      <button id="btnToggleSidebar" title="Toggle Inspector Panel"
-        class="p-1.5 w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center transition">
+      <button id="btnToggleSidebar" title="Toggle Inspector Sidebar"
+        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center transition">
         <i class="fa-solid fa-sliders text-xs"></i>
       </button>
     </div>
   </header>
 
   <!-- MAIN WORKSPACE -->
-  <div class="flex-1 flex overflow-hidden relative">
+  <div class="flex-1 flex min-h-0 overflow-hidden relative">
 
-    <!-- CANVAS SCROLL AREA -->
-    <main id="workspaceScroll" class="flex-1 overflow-auto workspace-bg p-8 sm:p-14 flex items-start justify-center relative">
-      <!-- Wrapper so centered baseplate scrolls properly when larger than viewport -->
-      <div id="baseplateContainer" class="m-auto relative shrink-0 transition-shadow">
-        <!-- Baseplate Surface -->
-        <div id="baseplate" class="relative rounded-md shadow-xl border border-slate-300/80 overflow-hidden no-select">
-          <!-- SVG Grid Overlay (crisp lines at any zoom) -->
-          <svg id="gridSvg" class="absolute inset-0 w-full h-full pointer-events-none z-0"></svg>
-          <!-- Shapes Layer -->
-          <div id="shapesLayer" class="absolute inset-0 z-10"></div>
+    <!-- CANVAS VIEWPORT -->
+    <main id="canvasViewport" class="flex-1 relative overflow-hidden bg-slate-100 cursor-grab">
+      <canvas id="gridCanvas" class="block w-full h-full"></canvas>
+
+      <!-- Top-Left Floating Status & Grid Step Pill -->
+      <div class="fixed top-16 left-4 flex flex-wrap items-center gap-2 pointer-events-none z-20">
+        <div id="coordBadge"
+          class="px-3 py-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 flex items-center gap-2">
+          <span class="text-slate-500">XY:</span>
+          <span id="coordText" class="text-blue-600 font-semibold">— , —</span>
         </div>
-
-        <!-- Baseplate Dimensions Pill -->
-        <div id="baseplateBadge"
-          class="absolute -bottom-7 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200 shadow-sm text-[11px] font-medium text-slate-600 whitespace-nowrap">
-          32 × 32 units
+        <div id="gridStepBadge"
+          class="px-3 py-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 flex items-center gap-1.5">
+          <i class="fa-solid fa-border-none text-slate-400 text-[10px]"></i>
+          <span>Grid step: <strong id="gridStepText" class="text-emerald-700">1</strong> unit</span>
+        </div>
+        <div id="overlapCycleBadge" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-medium shadow-sm pointer-events-auto cursor-pointer"
+          title="Click to cycle through overlapping pieces at this spot">
+          <i class="fa-solid fa-layer-group mr-1 text-amber-600"></i><span id="overlapCycleText">Stacked pieces</span>
         </div>
       </div>
 
-      <!-- Bottom-left quick hint -->
-      <div class="fixed bottom-4 left-4 hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-600 z-20 pointer-events-none">
-        <span><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-300 font-sans">Drag</kbd> Move</span>
-        <span class="text-slate-300">•</span>
-        <span><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-300 font-sans">Handles</kbd> Resize</span>
-        <span class="text-slate-300">•</span>
-        <span><kbd class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-300 font-sans">Del</kbd> Delete</span>
+      <!-- Bottom-Left Subtle Controls Guide -->
+      <div class="fixed bottom-3 left-4 hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-white/90 backdrop-blur border border-slate-200 shadow-2xs text-[11px] text-slate-600 pointer-events-none z-20">
+        <span><strong class="text-slate-800">Wheel</strong> Zoom</span>
+        <span>•</span>
+        <span><strong class="text-slate-800">Space / Mid-Drag / Pan</strong> Move View</span>
+        <span>•</span>
+        <span><strong class="text-slate-800">Drag Piece</strong> Move</span>
+        <span>•</span>
+        <span><strong class="text-slate-800">Handles</strong> Resize</span>
+        <span>•</span>
+        <span><strong class="text-slate-800">Del</strong> Remove</span>
       </div>
     </main>
 
-    <!-- RIGHT INSPECTOR SIDEBAR -->
+    <!-- RIGHT STUDIO SIDEBAR -->
     <aside id="inspectorSidebar"
-      class="w-72 sm:w-80 bg-white border-l border-slate-200 flex flex-col shrink-0 z-30 shadow-lg transition-all duration-200 overflow-hidden">
+      class="w-80 sm:w-96 bg-white border-l border-slate-200 flex flex-col shrink-0 z-20 shadow-lg transition-all duration-200">
 
-      <!-- Sidebar Tabs -->
-      <div class="flex border-b border-slate-200 shrink-0">
-        <button id="tabShape" class="flex-1 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-blue-50/40 transition">
-          <i class="fa-regular fa-object-group mr-1.5"></i>Shape
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 shrink-0">
+        <button id="tabPiece" data-tab="piece"
+          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-white transition">
+          <i class="fa-solid fa-cube mr-1"></i>Piece
         </button>
-        <button id="tabBaseplate" class="flex-1 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
-          <i class="fa-solid fa-table-cells mr-1.5"></i>Baseplate
+        <button id="tabBaseplate" data-tab="baseplate"
+          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
+          <i class="fa-solid fa-table-cells-large mr-1"></i>Baseplate
+        </button>
+        <button id="tabLayers" data-tab="layers"
+          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
+          <i class="fa-solid fa-bars-staggered mr-1"></i>Pieces (<span id="layerCountBadge">0</span>)
         </button>
       </div>
 
-      <!-- Sidebar Scrollable Content -->
+      <!-- Scrollable Tab Body -->
       <div class="flex-1 overflow-y-auto p-4 space-y-5">
 
-        <!-- SHAPE INSPECTOR PANEL -->
-        <div id="panelShape" class="space-y-4">
-          <!-- Empty state -->
-          <div id="noSelectionState" class="py-10 text-center space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
-              <i class="fa-solid fa-arrow-pointer text-lg"></i>
-            </div>
-            <div>
-              <p class="text-sm font-medium text-slate-700">No shape selected</p>
-              <p class="text-xs text-slate-500 mt-1">Click a shape on the baseplate to edit its size, color, label, or layer order.</p>
-            </div>
-            <div class="pt-2 flex justify-center gap-2">
-              <button onclick="addShape('rect')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition">
-                + Rectangle
-              </button>
-              <button onclick="addShape('square')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 transition">
-                + Square
+        <!-- =============================================================== -->
+        <!-- TAB 1: PIECE CREATOR & SELECTED PIECE EDITOR                   -->
+        <!-- =============================================================== -->
+        <div id="panelPiece" class="space-y-5">
+
+          <!-- NEW PIECE CONFIGURATOR (Used for Quick Add & Draw/Stamp Tool) -->
+          <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-plus-circle text-blue-600"></i>New Piece Defaults
+              </h2>
+              <button id="btnLockNewSquare" title="Lock Width = Height for Square"
+                class="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-white border-slate-300 text-slate-700 hover:bg-slate-100">
+                <i class="fa-solid fa-lock-open text-[10px]" id="lockNewSquareIcon"></i>
+                <span>Square Lock</span>
               </button>
             </div>
-          </div>
 
-          <!-- Selected Shape Controls -->
-          <div id="shapeControls" class="hidden space-y-4">
-            <!-- Label -->
-            <div class="space-y-1.5">
-              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Label</label>
-              <input id="inpLabel" type="text" placeholder="e.g. Living Room, Brick 2x4..."
-                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+            <!-- Width & Height (1 .. baseplate max, up to 4100) -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <label class="text-[10px] font-mono uppercase text-slate-500 block">Width (1–<span class="max-dim-label">4100</span>)</label>
+                <input id="newW" type="number" min="1" max="4100" value="12"
+                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 focus:outline-none mt-0.5" />
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <label class="text-[10px] font-mono uppercase text-slate-500 block">Height (1–<span class="max-dim-label">4100</span>)</label>
+                <input id="newH" type="number" min="1" max="4100" value="8"
+                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 focus:outline-none mt-0.5" />
+              </div>
             </div>
 
-            <!-- Position & Size Grid -->
-            <div class="space-y-1.5">
-              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Position & Size (units)</label>
-              <div class="grid grid-cols-2 gap-2">
-                <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
-                  <span class="text-xs font-medium text-slate-500">X</span>
-                  <input id="inpX" type="number" step="0.5" class="w-16 text-right text-sm font-medium bg-transparent focus:outline-none" />
-                </div>
-                <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
-                  <span class="text-xs font-medium text-slate-500">Y</span>
-                  <input id="inpY" type="number" step="0.5" class="w-16 text-right text-sm font-medium bg-transparent focus:outline-none" />
-                </div>
-                <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
-                  <span class="text-xs font-medium text-slate-500">W</span>
-                  <input id="inpW" type="number" min="1" step="0.5" class="w-16 text-right text-sm font-medium bg-transparent focus:outline-none" />
-                </div>
-                <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
-                  <span class="text-xs font-medium text-slate-500">H</span>
-                  <input id="inpH" type="number" min="1" step="0.5" class="w-16 text-right text-sm font-medium bg-transparent focus:outline-none" />
+            <!-- Quick Size Chips (including 1x1 and squares) -->
+            <div class="flex flex-wrap gap-1.5">
+              <button data-set-new="1,1" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">1×1</button>
+              <button data-set-new="4,4" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">4×4</button>
+              <button data-set-new="10,10" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">10×10</button>
+              <button data-set-new="25,15" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">25×15</button>
+              <button data-set-new="100,100" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">100×100</button>
+              <button data-set-new="500,250" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">500×250</button>
+            </div>
+
+            <!-- New Piece Label & Color -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] font-mono uppercase text-slate-500 block mb-1">Label</label>
+                <input id="newLabel" type="text" placeholder="Optional label..."
+                  class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label class="text-[10px] font-mono uppercase text-slate-500 block mb-1">Fill Color</label>
+                <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2 py-1">
+                  <input id="newColor" type="color" value="#2563eb" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0" />
+                  <span id="newColorHex" class="text-xs font-mono text-slate-700">#2563EB</span>
                 </div>
               </div>
             </div>
 
-            <!-- Fill Color & Palette -->
-            <div class="space-y-2">
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btnCreateCenter"
+                class="py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-plus"></i>Add to View
+              </button>
+              <button id="btnActivateDraw"
+                class="py-2 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-crop-simple"></i>Drag on Grid
+              </button>
+            </div>
+          </section>
+
+          <!-- SELECTED PIECE EDITOR -->
+          <section class="border-t border-slate-200 pt-4">
+            <div id="noPieceSelected" class="py-8 text-center space-y-2.5 bg-slate-50 rounded-xl border border-dashed border-slate-300 px-4">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center">
+                <i class="fa-solid fa-mouse-pointer text-sm"></i>
+              </div>
+              <p class="text-xs font-semibold text-slate-800">No piece selected</p>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                Click any piece on the canvas to edit its label, color, size (1×1 up to baseplate), position, opacity, or layer order.
+              </p>
+            </div>
+
+            <div id="selectedPieceEditor" class="hidden space-y-4">
               <div class="flex items-center justify-between">
-                <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Fill Color</label>
-                <div class="flex items-center gap-1.5">
-                  <input id="inpColor" type="color" class="w-6 h-6 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" />
-                  <span id="colorHexLabel" class="text-[11px] font-mono text-slate-500 uppercase">#3B82F6</span>
-                </div>
-              </div>
-              <div id="colorPalette" class="grid grid-cols-8 gap-1.5">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Border Color & Opacity -->
-            <div class="space-y-3 pt-1">
-              <div class="flex items-center justify-between">
-                <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Border Color</label>
-                <div class="flex items-center gap-1.5">
-                  <input id="inpBorderColor" type="color" class="w-6 h-6 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" />
-                  <span id="borderHexLabel" class="text-[11px] font-mono text-slate-500 uppercase">#1D4ED8</span>
-                </div>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
+                  <i class="fa-solid fa-sliders"></i>Selected Piece
+                </h2>
+                <span id="selPieceIdBadge" class="text-[10px] font-mono text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">#1</span>
               </div>
 
-              <div class="space-y-1">
+              <!-- Label -->
+              <div>
+                <label class="text-[11px] font-medium text-slate-600 block mb-1">Custom Label</label>
+                <input id="selLabel" type="text" placeholder="Enter label text..."
+                  class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-500 rounded-lg px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none" />
+              </div>
+
+              <!-- X, Y, Width, Height -->
+              <div class="space-y-2">
                 <div class="flex items-center justify-between">
-                  <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Opacity</label>
-                  <span id="opacityLabel" class="text-xs font-medium text-slate-700">90%</span>
+                  <label class="text-[11px] font-medium text-slate-600">Position & Dimensions (units)</label>
+                  <button id="btnMakeSquare" title="Set Height = Width to make a Square"
+                    class="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
+                    <i class="fa-regular fa-square text-[10px]"></i>Make Square (W=H)
+                  </button>
                 </div>
-                <input id="inpOpacity" type="range" min="15" max="100" value="90" class="w-full" />
-              </div>
-            </div>
 
-            <!-- Text Color & Font Size -->
-            <div class="space-y-2 pt-1 border-t border-slate-100">
-              <div class="flex items-center justify-between pt-2">
-                <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Label Text</label>
-                <div class="flex items-center gap-2">
-                  <input id="inpTextColor" type="color" class="w-6 h-6 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" title="Text Color" />
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-400">X</span>
+                    <input id="selX" type="number" step="1"
+                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-400">Y</span>
+                    <input id="selY" type="number" step="1"
+                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-400">W</span>
+                    <input id="selW" type="number" min="1" step="1"
+                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-400">H</span>
+                    <input id="selH" type="number" min="1" step="1"
+                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
+                  </div>
                 </div>
               </div>
-              <div class="space-y-1">
+
+              <!-- Colors & Swatches -->
+              <div class="space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-slate-600">Font Size</span>
-                  <span id="fontSizeLabel" class="text-xs font-medium text-slate-700">13px</span>
+                  <label class="text-[11px] font-medium text-slate-600">Fill & Border Color</label>
+                  <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Fill Color">
+                      <input id="selFill" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+                      <span id="selFillHex" class="text-[10px] font-mono text-slate-600">#2563EB</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Border Color">
+                      <input id="selBorder" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Label Text Color">
+                      <input id="selTextColor" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+                    </div>
+                  </div>
                 </div>
-                <input id="inpFontSize" type="range" min="9" max="36" value="13" class="w-full" />
+
+                <!-- Swatch Palette -->
+                <div id="swatchGrid" class="grid grid-cols-8 gap-1.5"></div>
+              </div>
+
+              <!-- Opacity Slider (Great for overlapping pieces!) -->
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-slate-600 font-medium">Opacity (Overlap Visibility)</span>
+                  <span id="selOpacityVal" class="font-mono text-slate-800">78%</span>
+                </div>
+                <input id="selOpacity" type="range" min="10" max="100" value="78" class="w-full" />
+              </div>
+
+              <!-- Overlap / Z-Order Controls -->
+              <div class="space-y-1.5 pt-1">
+                <label class="text-[11px] font-medium text-slate-600 block">Overlap / Layer Order</label>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button id="btnZFront" title="Bring to Front"
+                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-angles-up text-[10px] text-blue-600"></i>
+                    <span>Front</span>
+                  </button>
+                  <button id="btnZForward" title="Bring Forward"
+                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-angle-up text-[10px]"></i>
+                    <span>Forward</span>
+                  </button>
+                  <button id="btnZBackward" title="Send Backward"
+                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-angle-down text-[10px]"></i>
+                    <span>Back</span>
+                  </button>
+                  <button id="btnZBott" title="Send to Back"
+                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
+                    <i class="fa-solid fa-angles-down text-[10px] text-slate-500"></i>
+                    <span>Bottom</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Duplicate & Delete -->
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                <button id="btnDuplicatePiece"
+                  class="py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                  <i class="fa-regular fa-clone"></i>Duplicate
+                </button>
+                <button id="btnDeletePiece"
+                  class="py-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                  <i class="fa-regular fa-trash-can"></i>Delete
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- TAB 2: BASEPLATE SETTINGS (UP TO 4100 x 4100)                   -->
+        <!-- =============================================================== -->
+        <div id="panelBaseplate" class="hidden space-y-5">
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Baseplate Dimensions</h2>
+              <span class="text-[11px] font-mono text-slate-500">1 – 4100</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
+                <label class="text-[10px] font-mono uppercase text-slate-500 block">Width</label>
+                <input id="baseW" type="number" min="1" max="4100" value="64"
+                  class="w-full bg-transparent font-mono text-sm font-semibold text-slate-900 focus:outline-none mt-0.5" />
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
+                <label class="text-[10px] font-mono uppercase text-slate-500 block">Height</label>
+                <input id="baseH" type="number" min="1" max="4100" value="64"
+                  class="w-full bg-transparent font-mono text-sm font-semibold text-slate-900 focus:outline-none mt-0.5" />
               </div>
             </div>
 
-            <!-- Layer Order -->
-            <div class="space-y-2 pt-2 border-t border-slate-100">
-              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Layer Order</label>
-              <div class="grid grid-cols-4 gap-1.5">
-                <button id="btnBringFront" title="Bring to Front"
-                  class="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition flex flex-col items-center gap-0.5">
-                  <i class="fa-solid fa-angles-up text-[10px]"></i>
-                  <span class="text-[10px]">Front</span>
-                </button>
-                <button id="btnMoveForward" title="Move Forward"
-                  class="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition flex flex-col items-center gap-0.5">
-                  <i class="fa-solid fa-angle-up text-[10px]"></i>
-                  <span class="text-[10px]">Up</span>
-                </button>
-                <button id="btnMoveBackward" title="Move Backward"
-                  class="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition flex flex-col items-center gap-0.5">
-                  <i class="fa-solid fa-angle-down text-[10px]"></i>
-                  <span class="text-[10px]">Down</span>
-                </button>
-                <button id="btnSendBack" title="Send to Back"
-                  class="py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition flex flex-col items-center gap-0.5">
-                  <i class="fa-solid fa-angles-down text-[10px]"></i>
-                  <span class="text-[10px]">Back</span>
-                </button>
+            <!-- Required Presets -->
+            <div class="space-y-1.5 pt-1">
+              <span class="text-[10px] font-mono uppercase text-slate-500 block">Quick Presets</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-base-preset="16,16" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">16×16</button>
+                <button data-base-preset="32,32" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">32×32</button>
+                <button data-base-preset="64,64" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">64×64</button>
+                <button data-base-preset="100,100" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">100×100</button>
+                <button data-base-preset="1000,1000" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">1000×1000</button>
+                <button data-base-preset="4100,4100" class="base-preset-btn py-1.5 px-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-mono text-blue-700 font-semibold transition">4100×4100</button>
               </div>
             </div>
+          </section>
 
-            <!-- Duplicate & Delete -->
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <button id="btnDuplicate"
-                class="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-                <i class="fa-regular fa-copy"></i> Duplicate
-              </button>
-              <button id="btnDelete"
-                class="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-medium transition">
-                <i class="fa-regular fa-trash-can"></i> Delete
-              </button>
+          <!-- Baseplate Colors -->
+          <section class="space-y-3 pt-3 border-t border-slate-200">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Baseplate Appearance</h2>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-600">Surface Color</span>
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                <input id="baseBgColor" type="color" value="#ffffff" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+                <span id="baseBgHex" class="text-xs font-mono text-slate-700">#FFFFFF</span>
+              </div>
             </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-600">Grid Line Color</span>
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                <input id="baseGridColor" type="color" value="#e2e8f0" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+                <span id="baseGridHex" class="text-xs font-mono text-slate-700">#E2E8F0</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Grid & Display Options -->
+          <section class="space-y-2.5 pt-3 border-t border-slate-200">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Grid & Labels</h2>
+
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="text-xs text-slate-700">Snap to Grid (Integer Units)</span>
+              <input id="optSnapGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
+            </label>
+
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="text-xs text-slate-700">Show Grid Lines</span>
+              <input id="optShowGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
+            </label>
+
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="text-xs text-slate-700">Adaptive Grid Step on Zoom Out</span>
+              <input id="optAdaptiveGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
+            </label>
+
+            <label class="flex items-center justify-between py-1 cursor-pointer">
+              <span class="text-xs text-slate-700">Show Piece Dimensions (W×H)</span>
+              <input id="optShowDims" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
+            </label>
+          </section>
+
+          <!-- Performance Note for 4100x4100 -->
+          <section class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1.5">
+            <div class="text-[11px] font-semibold text-amber-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-gauge-high text-amber-600"></i>Large Baseplate Performance Note
+            </div>
+            <p class="text-[11px] text-amber-900/80 leading-relaxed">
+              A <span class="font-mono font-semibold">4100×4100</span> grid contains <span class="font-mono font-semibold">16,810,000</span> cells. This app renders on a hardware-accelerated HTML5 Canvas with viewport culling and adaptive grid intervals (e.g., 10, 50, 100, or 500 units when zoomed out) so navigation stays smooth. Very high piece counts (thousands of overlapping pieces) may still slow redraws slightly.
+            </p>
+          </section>
+
+          <!-- Clear All -->
+          <div class="pt-2 border-t border-slate-200">
+            <button id="btnClearAllPieces"
+              class="w-full py-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-broom"></i>Clear All Pieces
+            </button>
           </div>
         </div>
 
-        <!-- BASEPLATE INSPECTOR PANEL -->
-        <div id="panelBaseplate" class="hidden space-y-5">
-          <!-- Baseplate Dimensions -->
-          <div class="space-y-2">
-            <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Baseplate Size (grid units)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-2">
-                <span class="text-[10px] font-medium text-slate-500 block">Width (5–100)</span>
-                <input id="inpBaseW" type="number" min="5" max="100" value="32"
-                  class="w-full text-sm font-semibold bg-transparent focus:outline-none mt-0.5" />
-              </div>
-              <div class="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-2">
-                <span class="text-[10px] font-medium text-slate-500 block">Height (5–100)</span>
-                <input id="inpBaseH" type="number" min="5" max="100" value="32"
-                  class="w-full text-sm font-semibold bg-transparent focus:outline-none mt-0.5" />
-              </div>
-            </div>
-            <!-- Quick Baseplate Presets -->
-            <div class="flex flex-wrap gap-1.5 pt-1">
-              <button onclick="setBaseplatePreset(16, 16)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition">16×16</button>
-              <button onclick="setBaseplatePreset(24, 24)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition">24×24</button>
-              <button onclick="setBaseplatePreset(32, 32)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition">32×32</button>
-              <button onclick="setBaseplatePreset(48, 32)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition">48×32</button>
-              <button onclick="setBaseplatePreset(48, 48)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition">48×48</button>
-            </div>
+        <!-- =============================================================== -->
+        <!-- TAB 3: PIECE LIST / OVERLAP PICKER                              -->
+        <!-- =============================================================== -->
+        <div id="panelLayers" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Piece Stack (Bottom → Top)</h2>
+            <span class="text-[11px] text-slate-500">Click to select</span>
           </div>
-
-          <!-- Colors -->
-          <div class="space-y-3 pt-2 border-t border-slate-100">
-            <div class="flex items-center justify-between">
-              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Background Color</label>
-              <div class="flex items-center gap-1.5">
-                <input id="inpBaseBg" type="color" value="#ffffff" class="w-6 h-6 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" />
-                <span id="baseBgHex" class="text-[11px] font-mono text-slate-500 uppercase">#FFFFFF</span>
-              </div>
-            </div>
-            <div class="flex items-center justify-between">
-              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Grid Line Color</label>
-              <div class="flex items-center gap-1.5">
-                <input id="inpGridColor" type="color" value="#e2e8f0" class="w-6 h-6 rounded cursor-pointer border border-slate-300 p-0 bg-transparent" />
-                <span id="gridColorHex" class="text-[11px] font-mono text-slate-500 uppercase">#E2E8F0</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Display Options -->
-          <div class="space-y-3 pt-2 border-t border-slate-100">
-            <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Display Options</label>
-
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-xs font-medium text-slate-700">Show Grid Lines</span>
-              <input id="chkShowGrid" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
-            </label>
-
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-xs font-medium text-slate-700">Snap to Grid</span>
-              <input id="chkSnapGrid" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
-            </label>
-
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="text-xs font-medium text-slate-700">Show Dimensions on Shapes</span>
-              <input id="chkShowDims" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
-            </label>
-          </div>
-
-          <!-- Danger Zone / Clear All -->
-          <div class="pt-4 border-t border-slate-100 space-y-2">
-            <button id="btnClearAll"
-              class="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-medium transition">
-              <i class="fa-solid fa-broom"></i> Clear All Shapes
-            </button>
-          </div>
-
-          <!-- Mobile JSON Save/Load -->
-          <div class="sm:hidden grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-            <button onclick="saveJson()" class="py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium">Save JSON</button>
-            <button onclick="document.getElementById('fileLoadInput').click()" class="py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium">Load JSON</button>
+          <div id="layersList" class="space-y-1.5">
+            <!-- Populated dynamically -->
           </div>
         </div>
       </div>
 
-      <!-- Footer Stats -->
-      <div class="h-10 px-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
-        <span id="shapeCountLabel">0 shapes</span>
-        <span id="gridUnitLabel">24px / unit</span>
+      <!-- Footer Summary -->
+      <div class="h-9 px-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] font-mono text-slate-600 shrink-0">
+        <span id="footerBaseDims">64×64</span>
+        <span id="footerPieceStats">0 pieces</span>
       </div>
     </aside>
   </div>
 
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
-    Saved!
+  <!-- TOAST BANNER -->
+  <div id="toast" class="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    Notification
   </div>
 
-  <!-- CUSTOM CONFIRMATION MODAL (replaces confirm()) -->
-  <div id="confirmModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+  <!-- CONFIRMATION MODAL (replaces confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] hidden items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <div>
-          <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Clear all shapes?</h3>
-          <p id="confirmMessage" class="text-xs text-slate-600 mt-1">This will remove every rectangle and square from the baseplate. You can still Undo afterwards.</p>
+          <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Clear all pieces?</h3>
+          <p id="confirmBody" class="text-xs text-slate-600 mt-1">This removes every piece from the baseplate. You can press Undo afterwards.</p>
         </div>
       </div>
       <div class="flex justify-end gap-2">
-        <button id="btnConfirmCancel" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">Cancel</button>
-        <button id="btnConfirmOk" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition">Clear All</button>
+        <button id="btnConfirmCancel" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition">Cancel</button>
+        <button id="btnConfirmOk" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-medium text-white transition">Clear All</button>
       </div>
     </div>
   </div>
 
   <script>
     // =========================================================================
-    // CONSTANTS & PRESET PALETTE
+    // CONSTANTS & PALETTE
     // =========================================================================
-    const BASE_UNIT_PX = 24;
-    const COLOR_PRESETS = [
-      { fill: '#3b82f6', border: '#1d4ed8', text: '#ffffff' },
-      { fill: '#6366f1', border: '#4338ca', text: '#ffffff' },
-      { fill: '#8b5cf6', border: '#6d28d9', text: '#ffffff' },
-      { fill: '#ec4899', border: '#be185d', text: '#ffffff' },
-      { fill: '#ef4444', border: '#b91c1c', text: '#ffffff' },
-      { fill: '#f97316', border: '#c2410c', text: '#ffffff' },
-      { fill: '#f59e0b', border: '#b45309', text: '#ffffff' },
-      { fill: '#eab308', border: '#a16207', text: '#1e293b' },
-      { fill: '#22c55e', border: '#15803d', text: '#ffffff' },
-      { fill: '#10b981', border: '#047857', text: '#ffffff' },
-      { fill: '#14b8a6', border: '#0f766e', text: '#ffffff' },
-      { fill: '#06b6d4', border: '#0e7490', text: '#ffffff' },
-      { fill: '#64748b', border: '#334155', text: '#ffffff' },
-      { fill: '#1e293b', border: '#0f172a', text: '#ffffff' },
-      { fill: '#fef3c7', border: '#d97706', text: '#78350f' },
-      { fill: '#e0f2fe', border: '#0284c7', text: '#0c4a6e' },
+    const MAX_BASEPLATE = 4100;
+    const BASE_CELL_PX = 24; // World pixels per 1 grid unit at 100% zoom
+
+    const PALETTE = [
+      { fill: '#2563eb', border: '#1d4ed8', text: '#ffffff' },
+      { fill: '#4f46e5', border: '#4338ca', text: '#ffffff' },
+      { fill: '#7c3aed', border: '#6d28d9', text: '#ffffff' },
+      { fill: '#db2777', border: '#be185d', text: '#ffffff' },
+      { fill: '#dc2626', border: '#b91c1c', text: '#ffffff' },
+      { fill: '#ea580c', border: '#c2410c', text: '#ffffff' },
+      { fill: '#eab308', border: '#ca8a04', text: '#0f172a' },
+      { fill: '#16a34a', border: '#15803d', text: '#ffffff' },
+      { fill: '#059669', border: '#047857', text: '#ffffff' },
+      { fill: '#0d9488', border: '#0f766e', text: '#ffffff' },
+      { fill: '#0891b2', border: '#0e7490', text: '#ffffff' },
+      { fill: '#0284c7', border: '#0369a1', text: '#ffffff' },
+      { fill: '#475569', border: '#334155', text: '#ffffff' },
+      { fill: '#38bdf8', border: '#0284c7', text: '#0f172a' },
+      { fill: '#facc15', border: '#eab308', text: '#0f172a' },
+      { fill: '#f472b6', border: '#db2777', text: '#0f172a' },
     ];
 
     // =========================================================================
-    // APPLICATION STATE
+    // STATE
     // =========================================================================
-    let state = {
+    const state = {
       baseplate: {
-        width: 32,
-        height: 32,
+        width: 64,
+        height: 64,
         bgColor: '#ffffff',
         gridColor: '#e2e8f0',
       },
       settings: {
-        showGrid: true,
         snapToGrid: true,
+        showGrid: true,
+        adaptiveGrid: true,
         showDimensions: true,
-        zoom: 1, // 0.5 to 2.5
       },
-      shapes: [
+      newPiece: {
+        w: 12,
+        h: 8,
+        label: '',
+        fill: '#2563eb',
+        border: '#1d4ed8',
+        textColor: '#ffffff',
+        lockSquare: false,
+      },
+      tool: 'select', // 'select' | 'draw' | 'pan'
+      camera: {
+        panX: 80,
+        panY: 80,
+        zoom: 1.0, // Screen px per world unit = BASE_CELL_PX * zoom
+      },
+      pieces: [
         {
-          id: 'shape-1',
-          x: 2,
-          y: 2,
-          w: 12,
-          h: 8,
-          fill: '#e0f2fe',
-          border: '#0284c7',
-          opacity: 0.9,
-          label: 'Main Zone',
-          textColor: '#0c4a6e',
-          fontSize: 15,
-        },
-        {
-          id: 'shape-2',
-          x: 10,
-          y: 6,
-          w: 8,
-          h: 8,
-          fill: '#3b82f6',
-          border: '#1d4ed8',
-          opacity: 0.85,
-          label: 'Overlap',
-          textColor: '#ffffff',
-          fontSize: 14,
-        },
-        {
-          id: 'shape-3',
-          x: 20,
+          id: 'p-1',
+          x: 4,
           y: 4,
-          w: 6,
-          h: 6,
-          fill: '#10b981',
-          border: '#047857',
-          opacity: 0.92,
-          label: 'Square',
+          w: 22,
+          h: 14,
+          fill: '#0284c7',
+          border: '#0369a1',
           textColor: '#ffffff',
-          fontSize: 13,
+          opacity: 0.76,
+          label: 'Base Zone',
+        },
+        {
+          id: 'p-2',
+          x: 16,
+          y: 10,
+          w: 14,
+          h: 14,
+          fill: '#7c3aed',
+          border: '#6d28d9',
+          textColor: '#ffffff',
+          opacity: 0.76,
+          label: '14×14 Square',
+        },
+        {
+          id: 'p-3',
+          x: 24,
+          y: 18,
+          w: 1,
+          h: 1,
+          fill: '#eab308',
+          border: '#ca8a04',
+          textColor: '#0f172a',
+          opacity: 0.95,
+          label: '1×1',
         },
       ],
-      selectedId: 'shape-2',
+      selectedId: 'p-2',
+      hoverGrid: null, // { gx, gy }
+      overlappingHits: [], // list of piece IDs under last click
+      overlapCycleIndex: 0,
     };
 
+    let nextPieceNum = 4;
     let history = [];
-    let historyIndex = -1;
-    let idCounter = 4;
+    let historyIdx = -1;
+    let spacePressed = false;
 
-    // Interaction state for dragging & resizing
-    let interaction = null; // { mode: 'drag'|'resize', handle, shapeId, startX, startY, origX, origY, origW, origH }
-
-    // =========================================================================
-    // DOM REFERENCES
-    // =========================================================================
-    const baseplateEl = document.getElementById('baseplate');
-    const gridSvgEl = document.getElementById('gridSvg');
-    const shapesLayerEl = document.getElementById('shapesLayer');
-    const baseplateBadgeEl = document.getElementById('baseplateBadge');
-    const zoomLabelEl = document.getElementById('zoomLabel');
-    const gridUnitLabelEl = document.getElementById('gridUnitLabel');
-    const shapeCountLabelEl = document.getElementById('shapeCountLabel');
-
-    // Buttons
-    const btnAddRect = document.getElementById('btnAddRect');
-    const btnAddSquare = document.getElementById('btnAddSquare');
-    const btnSnapToggle = document.getElementById('btnSnapToggle');
-    const btnGridToggle = document.getElementById('btnGridToggle');
-    const btnUndo = document.getElementById('btnUndo');
-    const btnRedo = document.getElementById('btnRedo');
-    const btnZoomOut = document.getElementById('btnZoomOut');
-    const btnZoomIn = document.getElementById('btnZoomIn');
-    const btnSaveJson = document.getElementById('btnSaveJson');
-    const btnLoadJson = document.getElementById('btnLoadJson');
-    const fileLoadInput = document.getElementById('fileLoadInput');
-    const btnExportPng = document.getElementById('btnExportPng');
-    const btnToggleSidebar = document.getElementById('btnToggleSidebar');
-    const inspectorSidebar = document.getElementById('inspectorSidebar');
-
-    // Tabs
-    const tabShape = document.getElementById('tabShape');
-    const tabBaseplate = document.getElementById('tabBaseplate');
-    const panelShape = document.getElementById('panelShape');
-    const panelBaseplate = document.getElementById('panelBaseplate');
-
-    // Shape Inspector
-    const noSelectionState = document.getElementById('noSelectionState');
-    const shapeControls = document.getElementById('shapeControls');
-    const inpLabel = document.getElementById('inpLabel');
-    const inpX = document.getElementById('inpX');
-    const inpY = document.getElementById('inpY');
-    const inpW = document.getElementById('inpW');
-    const inpH = document.getElementById('inpH');
-    const inpColor = document.getElementById('inpColor');
-    const colorHexLabel = document.getElementById('colorHexLabel');
-    const colorPalette = document.getElementById('colorPalette');
-    const inpBorderColor = document.getElementById('inpBorderColor');
-    const borderHexLabel = document.getElementById('borderHexLabel');
-    const inpOpacity = document.getElementById('inpOpacity');
-    const opacityLabel = document.getElementById('opacityLabel');
-    const inpTextColor = document.getElementById('inpTextColor');
-    const inpFontSize = document.getElementById('inpFontSize');
-    const fontSizeLabel = document.getElementById('fontSizeLabel');
-
-    // Baseplate Inspector
-    const inpBaseW = document.getElementById('inpBaseW');
-    const inpBaseH = document.getElementById('inpBaseH');
-    const inpBaseBg = document.getElementById('inpBaseBg');
-    const baseBgHex = document.getElementById('baseBgHex');
-    const inpGridColor = document.getElementById('inpGridColor');
-    const gridColorHex = document.getElementById('gridColorHex');
-    const chkShowGrid = document.getElementById('chkShowGrid');
-    const chkSnapGrid = document.getElementById('chkSnapGrid');
-    const chkShowDims = document.getElementById('chkShowDims');
+    // Pointer drag / resize / draw / pan interaction
+    let dragCtx = null;
 
     // =========================================================================
-    // HELPERS
+    // DOM ELEMENTS
     // =========================================================================
-    function getUnitPx() {
-      return BASE_UNIT_PX * state.settings.zoom;
-    }
+    const viewportEl = document.getElementById('canvasViewport');
+    const canvasEl = document.getElementById('gridCanvas');
+    const ctx = canvasEl.getContext('2d');
 
-    function snapValue(val) {
-      return state.settings.snapToGrid ? Math.round(val) : Math.round(val * 4) / 4;
-    }
+    const coordTextEl = document.getElementById('coordText');
+    const gridStepTextEl = document.getElementById('gridStepText');
+    const overlapCycleBadgeEl = document.getElementById('overlapCycleBadge');
+    const overlapCycleTextEl = document.getElementById('overlapCycleText');
+    const zoomResetBtn = document.getElementById('btnZoomReset');
+    const footerBaseDimsEl = document.getElementById('footerBaseDims');
+    const footerPieceStatsEl = document.getElementById('footerPieceStats');
+    const layerCountBadgeEl = document.getElementById('layerCountBadge');
 
-    function clamp(val, min, max) {
-      return Math.max(min, Math.min(max, val));
-    }
+    // New piece inputs
+    const newWInput = document.getElementById('newW');
+    const newHInput = document.getElementById('newH');
+    const newLabelInput = document.getElementById('newLabel');
+    const newColorInput = document.getElementById('newColor');
+    const newColorHexEl = document.getElementById('newColorHex');
+    const btnLockNewSquare = document.getElementById('btnLockNewSquare');
+    const lockNewSquareIcon = document.getElementById('lockNewSquareIcon');
 
-    function getSelectedShape() {
-      return state.shapes.find((s) => s.id === state.selectedId) || null;
-    }
+    // Selected piece inputs
+    const noPieceSelectedEl = document.getElementById('noPieceSelected');
+    const selectedPieceEditorEl = document.getElementById('selectedPieceEditor');
+    const selPieceIdBadgeEl = document.getElementById('selPieceIdBadge');
+    const selLabelInput = document.getElementById('selLabel');
+    const selXInput = document.getElementById('selX');
+    const selYInput = document.getElementById('selY');
+    const selWInput = document.getElementById('selW');
+    const selHInput = document.getElementById('selH');
+    const selFillInput = document.getElementById('selFill');
+    const selFillHexEl = document.getElementById('selFillHex');
+    const selBorderInput = document.getElementById('selBorder');
+    const selTextColorInput = document.getElementById('selTextColor');
+    const selOpacityInput = document.getElementById('selOpacity');
+    const selOpacityValEl = document.getElementById('selOpacityVal');
 
-    let toastTimer = null;
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      toast.textContent = msg;
-      toast.classList.remove('opacity-0');
-      toast.classList.add('opacity-100');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toast.classList.remove('opacity-100');
-        toast.classList.add('opacity-0');
-      }, 2000);
-    }
-
-    // =========================================================================
-    // HISTORY (UNDO / REDO)
-    // =========================================================================
-    function pushHistory() {
-      // Slice off any redo states
-      if (historyIndex < history.length - 1) {
-        history = history.slice(0, historyIndex + 1);
-      }
-      const snapshot = JSON.stringify({
-        baseplate: state.baseplate,
-        shapes: state.shapes,
-        selectedId: state.selectedId,
-      });
-      history.push(snapshot);
-      if (history.length > 50) history.shift();
-      historyIndex = history.length - 1;
-      updateUndoRedoButtons();
-    }
-
-    function undo() {
-      if (historyIndex <= 0) return;
-      historyIndex--;
-      restoreSnapshot(history[historyIndex]);
-    }
-
-    function redo() {
-      if (historyIndex >= history.length - 1) return;
-      historyIndex++;
-      restoreSnapshot(history[historyIndex]);
-    }
-
-    function restoreSnapshot(snapshotStr) {
-      const parsed = JSON.parse(snapshotStr);
-      state.baseplate = parsed.baseplate;
-      state.shapes = parsed.shapes;
-      state.selectedId = parsed.selectedId;
-      updateUndoRedoButtons();
-      renderAll();
-    }
-
-    function updateUndoRedoButtons() {
-      btnUndo.disabled = historyIndex <= 0;
-      btnRedo.disabled = historyIndex >= history.length - 1;
-    }
+    // Baseplate inputs
+    const baseWInput = document.getElementById('baseW');
+    const baseHInput = document.getElementById('baseH');
+    const baseBgColorInput = document.getElementById('baseBgColor');
+    const baseBgHexEl = document.getElementById('baseBgHex');
+    const baseGridColorInput = document.getElementById('baseGridColor');
+    const baseGridHexEl = document.getElementById('baseGridHex');
+    const optSnapGridInput = document.getElementById('optSnapGrid');
+    const optShowGridInput = document.getElementById('optShowGrid');
+    const optAdaptiveGridInput = document.getElementById('optAdaptiveGrid');
+    const optShowDimsInput = document.getElementById('optShowDims');
 
     // =========================================================================
-    // RENDERING
+    // UTILITY & COORDINATE MATH
     // =========================================================================
-    function renderAll() {
-      renderBaseplate();
-      renderShapes();
-      renderInspector();
-      renderToolbarStates();
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
     }
 
-    function renderBaseplate() {
-      const unitPx = getUnitPx();
-      const widthPx = state.baseplate.width * unitPx;
-      const heightPx = state.baseplate.height * unitPx;
-
-      baseplateEl.style.width = `${widthPx}px`;
-      baseplateEl.style.height = `${heightPx}px`;
-      baseplateEl.style.backgroundColor = state.baseplate.bgColor;
-
-      baseplateBadgeEl.textContent = `${state.baseplate.width} × ${state.baseplate.height} units`;
-      zoomLabelEl.textContent = `${Math.round(state.settings.zoom * 100)}%`;
-      gridUnitLabelEl.textContent = `${Math.round(unitPx)}px / unit`;
-
-      // Crisp SVG Grid Lines
-      if (state.settings.showGrid) {
-        gridSvgEl.style.display = 'block';
-        let lines = '';
-        const color = state.baseplate.gridColor;
-        for (let x = 1; x < state.baseplate.width; x++) {
-          const isMajor = x % 4 === 0;
-          lines += `<line x1="${x * unitPx}" y1="0" x2="${x * unitPx}" y2="${heightPx}" stroke="${color}" stroke-width="${isMajor ? 1.5 : 1}" />`;
-        }
-        for (let y = 1; y < state.baseplate.height; y++) {
-          const isMajor = y % 4 === 0;
-          lines += `<line x1="0" y1="${y * unitPx}" x2="${widthPx}" y2="${y * unitPx}" stroke="${color}" stroke-width="${isMajor ? 1.5 : 1}" />`;
-        }
-        gridSvgEl.setAttribute('viewBox', `0 0 ${widthPx} ${heightPx}`);
-        gridSvgEl.innerHTML = lines;
-      } else {
-        gridSvgEl.style.display = 'none';
-      }
+    function snap(val) {
+      if (!state.settings.snapToGrid) return Math.round(val * 100) / 100;
+      return Math.round(val);
     }
 
-    function renderShapes() {
-      const unitPx = getUnitPx();
-      shapesLayerEl.innerHTML = '';
-
-      state.shapes.forEach((shape, index) => {
-        const isSelected = shape.id === state.selectedId;
-        const el = document.createElement('div');
-        el.dataset.id = shape.id;
-        el.className = `absolute flex flex-col items-center justify-center text-center cursor-move transition-shadow ${
-          isSelected ? 'ring-2 ring-blue-600 ring-offset-1 shadow-lg z-20' : 'hover:ring-1 hover:ring-blue-400'
-        }`;
-        el.style.left = `${shape.x * unitPx}px`;
-        el.style.top = `${shape.y * unitPx}px`;
-        el.style.width = `${shape.w * unitPx}px`;
-        el.style.height = `${shape.h * unitPx}px`;
-        el.style.backgroundColor = shape.fill;
-        el.style.border = `2px solid ${shape.border}`;
-        el.style.opacity = shape.opacity;
-        el.style.borderRadius = '4px';
-        el.style.zIndex = isSelected ? 2000 : index + 1;
-
-        // Label container
-        const content = document.createElement('div');
-        content.className = 'px-1.5 py-0.5 pointer-events-none overflow-hidden w-full break-words leading-tight';
-        content.style.color = shape.textColor;
-
-        if (shape.label) {
-          const title = document.createElement('div');
-          title.className = 'font-semibold truncate';
-          title.style.fontSize = `${Math.max(9, shape.fontSize * Math.min(state.settings.zoom, 1.3))}px`;
-          title.textContent = shape.label;
-          content.appendChild(title);
-        }
-
-        if (state.settings.showDimensions) {
-          const dims = document.createElement('div');
-          dims.className = 'opacity-80 font-mono';
-          dims.style.fontSize = `${Math.max(8, (shape.fontSize - 2) * Math.min(state.settings.zoom, 1.2))}px`;
-          dims.textContent = `${shape.w}×${shape.h}`;
-          content.appendChild(dims);
-        }
-
-        el.appendChild(content);
-
-        // Mouse/Touch drag listener
-        el.addEventListener('pointerdown', (e) => {
-          if (e.target.classList.contains('resize-handle')) return;
-          e.stopPropagation();
-          selectShape(shape.id);
-          startDrag(e, shape);
-        });
-
-        // Resize handles if selected
-        if (isSelected) {
-          const handles = [
-            { name: 'nw', cls: '-top-1.5 -left-1.5 cursor-nwse-resize' },
-            { name: 'n',  cls: '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
-            { name: 'ne', cls: '-top-1.5 -right-1.5 cursor-nesw-resize' },
-            { name: 'e',  cls: 'top-1/2 -translate-y-1/2 -right-1.5 cursor-ew-resize' },
-            { name: 'se', cls: '-bottom-1.5 -right-1.5 cursor-nwse-resize' },
-            { name: 's',  cls: '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize' },
-            { name: 'sw', cls: '-bottom-1.5 -left-1.5 cursor-nesw-resize' },
-            { name: 'w',  cls: 'top-1/2 -translate-y-1/2 -left-1.5 cursor-ew-resize' },
-          ];
-          handles.forEach((h) => {
-            const handleEl = document.createElement('div');
-            handleEl.className = `resize-handle ${h.cls}`;
-            handleEl.addEventListener('pointerdown', (e) => {
-              e.stopPropagation();
-              startResize(e, shape, h.name);
-            });
-            el.appendChild(handleEl);
-          });
-        }
-
-        shapesLayerEl.appendChild(el);
-      });
-
-      shapeCountLabelEl.textContent = `${state.shapes.length} ${state.shapes.length === 1 ? 'shape' : 'shapes'}`;
+    function getUnitScreenPx() {
+      return BASE_CELL_PX * state.camera.zoom;
     }
 
-    function renderInspector() {
-      const shape = getSelectedShape();
-      if (!shape) {
-        noSelectionState.classList.remove('hidden');
-        shapeControls.classList.add('hidden');
-      } else {
-        noSelectionState.classList.add('hidden');
-        shapeControls.classList.remove('hidden');
-
-        inpLabel.value = shape.label;
-        inpX.value = shape.x;
-        inpY.value = shape.y;
-        inpW.value = shape.w;
-        inpH.value = shape.h;
-        inpColor.value = shape.fill;
-        colorHexLabel.textContent = shape.fill.toUpperCase();
-        inpBorderColor.value = shape.border;
-        borderHexLabel.textContent = shape.border.toUpperCase();
-        inpOpacity.value = Math.round(shape.opacity * 100);
-        opacityLabel.textContent = `${Math.round(shape.opacity * 100)}%`;
-        inpTextColor.value = shape.textColor;
-        inpFontSize.value = shape.fontSize;
-        fontSizeLabel.textContent = `${shape.fontSize}px`;
-      }
-
-      // Baseplate fields
-      inpBaseW.value = state.baseplate.width;
-      inpBaseH.value = state.baseplate.height;
-      inpBaseBg.value = state.baseplate.bgColor;
-      baseBgHex.textContent = state.baseplate.bgColor.toUpperCase();
-      inpGridColor.value = state.baseplate.gridColor;
-      gridColorHex.textContent = state.baseplate.gridColor.toUpperCase();
-      chkShowGrid.checked = state.settings.showGrid;
-      chkSnapGrid.checked = state.settings.snapToGrid;
-      chkShowDims.checked = state.settings.showDimensions;
+    // Screen (CSS pixels relative to canvas) -> World Grid Units
+    function screenToGrid(sx, sy) {
+      const u = getUnitScreenPx();
+      const gx = (sx - state.camera.panX) / u;
+      const gy = (sy - state.camera.panY) / u;
+      return { gx, gy };
     }
 
-    function renderToolbarStates() {
-      if (state.settings.snapToGrid) {
-        btnSnapToggle.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700';
-      } else {
-        btnSnapToggle.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100';
-      }
-
-      if (state.settings.showGrid) {
-        btnGridToggle.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-50 border-blue-200 text-blue-700';
-      } else {
-        btnGridToggle.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100';
-      }
-    }
-
-    function initColorPalette() {
-      colorPalette.innerHTML = '';
-      COLOR_PRESETS.forEach((preset) => {
-        const btn = document.createElement('button');
-        btn.className = 'w-full aspect-square rounded-md border border-black/10 hover:scale-110 transition shadow-sm';
-        btn.style.backgroundColor = preset.fill;
-        btn.title = preset.fill;
-        btn.addEventListener('click', () => {
-          const shape = getSelectedShape();
-          if (!shape) return;
-          shape.fill = preset.fill;
-          shape.border = preset.border;
-          shape.textColor = preset.text;
-          pushHistory();
-          renderShapes();
-          renderInspector();
-        });
-        colorPalette.appendChild(btn);
-      });
-    }
-
-    // =========================================================================
-    // DRAG & RESIZE LOGIC
-    // =========================================================================
-    function startDrag(e, shape) {
-      interaction = {
-        mode: 'drag',
-        shapeId: shape.id,
-        startX: e.clientX,
-        startY: e.clientY,
-        origX: shape.x,
-        origY: shape.y,
-        moved: false,
+    // World Grid Units -> Screen CSS pixels
+    function gridToScreen(gx, gy) {
+      const u = getUnitScreenPx();
+      return {
+        sx: state.camera.panX + gx * u,
+        sy: state.camera.panY + gy * u,
       };
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
     }
 
-    function startResize(e, shape, handle) {
-      interaction = {
-        mode: 'resize',
-        handle,
-        shapeId: shape.id,
-        startX: e.clientX,
-        startY: e.clientY,
-        origX: shape.x,
-        origY: shape.y,
-        origW: shape.w,
-        origH: shape.h,
-        moved: false,
-      };
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
+    function getSelectedPiece() {
+      return state.pieces.find((p) => p.id === state.selectedId) || null;
     }
 
-    function onPointerMove(e) {
-      if (!interaction) return;
-      const shape = state.shapes.find((s) => s.id === interaction.shapeId);
-      if (!shape) return;
+    function getContrastingTextColor(hex) {
+      try {
+        const clean = hex.replace('#', '');
+        if (clean.length !== 6) return '#ffffff';
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return lum > 0.55 ? '#0f172a' : '#ffffff';
+      } catch (_) {
+        return '#ffffff';
+      }
+    }
 
-      const unitPx = getUnitPx();
-      const dx = (e.clientX - interaction.startX) / unitPx;
-      const dy = (e.clientY - interaction.startY) / unitPx;
+    function lightenHex(hex, amt = 45) {
+      try {
+        const clean = hex.replace('#', '');
+        if (clean.length !== 6) return '#93c5fd';
+        const r = clamp(parseInt(clean.slice(0, 2), 16) + amt, 0, 255);
+        const g = clamp(parseInt(clean.slice(2, 4), 16) + amt, 0, 255);
+        const b = clamp(parseInt(clean.slice(4, 6), 16) + amt, 0, 255);
+        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      } catch (_) {
+        return '#93c5fd';
+      }
+    }
 
-      if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
-        interaction.moved = true;
+    function darkenHex(hex, amt = 28) {
+      try {
+        const clean = hex.replace('#', '');
+        if (clean.length !== 6) return '#1d4ed8';
+        const r = clamp(parseInt(clean.slice(0, 2), 16) - amt, 0, 255);
+        const g = clamp(parseInt(clean.slice(2, 4), 16) - amt, 0, 255);
+        const b = clamp(parseInt(clean.slice(4, 6), 16) - amt, 0, 255);
+        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      } catch (_) {
+        return '#1d4ed8';
+      }
+    }
+
+    function renderCanvas() {
+      const rect = viewportEl.getBoundingClientRect();
+      const viewW = rect.width;
+      const viewH = rect.height;
+      const u = getUnitScreenPx();
+
+      // Clear outer bright studio backdrop
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Subtle light studio dot backdrop outside baseplate
+      const dotSpacing = 24;
+      ctx.fillStyle = '#cbd5e1';
+      const offsetX = ((state.camera.panX % dotSpacing) + dotSpacing) % dotSpacing;
+      const offsetY = ((state.camera.panY % dotSpacing) + dotSpacing) % dotSpacing;
+      for (let x = offsetX; x < viewW; x += dotSpacing) {
+        for (let y = offsetY; y < viewH; y += dotSpacing) {
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
       }
 
-      if (interaction.mode === 'drag') {
-        let newX = snapValue(interaction.origX + dx);
-        let newY = snapValue(interaction.origY + dy);
-        newX = clamp(newX, 0, Math.max(0, state.baseplate.width - shape.w));
-        newY = clamp(newY, 0, Math.max(0, state.baseplate.height - shape.h));
-        shape.x = newX;
-        shape.y = newY;
-      } else if (interaction.mode === 'resize') {
-        const h = interaction.handle;
-        let newX = interaction.origX;
-        let newY = interaction.origY;
-        let newW = interaction.origW;
-        let newH = interaction.origH;
+      const bpLeft = state.camera.panX;
+      const bpTop = state.camera.panY;
+      const bpWidthPx = state.baseplate.width * u;
+      const bpHeightPx = state.baseplate.height * u;
 
-        if (h.includes('e')) {
-          newW = Math.max(1, snapValue(interaction.origW + dx));
-          newW = Math.min(newW, state.baseplate.width - newX);
-        }
-        if (h.includes('s')) {
-          newH = Math.max(1, snapValue(interaction.origH + dy));
-          newH = Math.min(newH, state.baseplate.height - newY);
-        }
-        if (h.includes('w')) {
-          const proposedX = clamp(snapValue(interaction.origX + dx), 0, interaction.origX + interaction.origW - 1);
-          newW = interaction.origW + (interaction.origX - proposedX);
-          newX = proposedX;
-        }
-        if (h.includes('n')) {
-          const proposedY = clamp(snapValue(interaction.origY + dy), 0, interaction.origY + interaction.origH - 1);
-          newH = interaction.origH + (interaction.origY - proposedY);
-          newY = proposedY;
-        }
-
-        shape.x = newX;
-        shape.y = newY;
-        shape.w = newW;
-        shape.h = newH;
-      }
-
-      renderShapes();
-      renderInspector();
-    }
-
-    function onPointerUp() {
-      if (interaction && interaction.moved) {
-        pushHistory();
-      }
-      interaction = null;
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-    }
-
-    // =========================================================================
-    // SHAPE ACTIONS
-    // =========================================================================
-    function selectShape(id) {
-      state.selectedId = id;
-      renderShapes();
-      renderInspector();
-    }
-
-    function addShape(type) {
-      const preset = COLOR_PRESETS[state.shapes.length % COLOR_PRESETS.length];
-      const w = type === 'square' ? 6 : 8;
-      const h = type === 'square' ? 6 : 5;
-      const offset = (state.shapes.length * 1) % 8;
-      const x = clamp(2 + offset, 0, Math.max(0, state.baseplate.width - w));
-      const y = clamp(2 + offset, 0, Math.max(0, state.baseplate.height - h));
-
-      const newShape = {
-        id: `shape-${idCounter++}`,
-        x,
-        y,
-        w,
-        h,
-        fill: preset.fill,
-        border: preset.border,
-        opacity: 0.9,
-        label: type === 'square' ? 'Square' : 'Rectangle',
-        textColor: preset.text,
-        fontSize: 13,
-      };
-      state.shapes.push(newShape);
-      state.selectedId = newShape.id;
-      switchTab('shape');
-      pushHistory();
-      renderAll();
-    }
-
-    function duplicateSelected() {
-      const shape = getSelectedShape();
-      if (!shape) return;
-      const copy = {
-        ...shape,
-        id: `shape-${idCounter++}`,
-        x: clamp(shape.x + 1, 0, Math.max(0, state.baseplate.width - shape.w)),
-        y: clamp(shape.y + 1, 0, Math.max(0, state.baseplate.height - shape.h)),
-      };
-      state.shapes.push(copy);
-      state.selectedId = copy.id;
-      pushHistory();
-      renderAll();
-      showToast('Shape duplicated');
-    }
-
-    function deleteSelected() {
-      if (!state.selectedId) return;
-      state.shapes = state.shapes.filter((s) => s.id !== state.selectedId);
-      state.selectedId = null;
-      pushHistory();
-      renderAll();
-    }
-
-    function reorderShape(action) {
-      const idx = state.shapes.findIndex((s) => s.id === state.selectedId);
-      if (idx === -1) return;
-      const [item] = state.shapes.splice(idx, 1);
-
-      if (action === 'front') state.shapes.push(item);
-      else if (action === 'back') state.shapes.unshift(item);
-      else if (action === 'forward') state.shapes.splice(Math.min(state.shapes.length, idx + 1), 0, item);
-      else if (action === 'backward') state.shapes.splice(Math.max(0, idx - 1), 0, item);
-
-      pushHistory();
-      renderShapes();
-    }
-
-    function setBaseplatePreset(w, h) {
-      state.baseplate.width = w;
-      state.baseplate.height = h;
-      pushHistory();
-      renderAll();
-      showToast(`Baseplate set to ${w}×${h}`);
-    }
-
-    // =========================================================================
-    // SAVE / LOAD / EXPORT PNG
-    // =========================================================================
-    function saveJson() {
-      const dataStr = JSON.stringify(
-        {
-          app: 'GridCraft',
-          version: 1,
-          baseplate: state.baseplate,
-          shapes: state.shapes,
-        },
-        null,
-        2
-      );
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `gridcraft-layout-${state.baseplate.width}x${state.baseplate.height}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Layout saved as JSON');
-    }
-
-    function loadJson(file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (!parsed.baseplate || !Array.isArray(parsed.shapes)) {
-            throw new Error('Invalid file format');
-          }
-          state.baseplate = parsed.baseplate;
-          state.shapes = parsed.shapes;
-          state.selectedId = null;
-          pushHistory();
-          renderAll();
-          showToast('Layout loaded!');
-        } catch (err) {
-          showToast('Could not load JSON file');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function exportPng() {
-      const scale = 2; // crisp 2x export
-      const unitPx = BASE_UNIT_PX * scale;
-      const width = state.baseplate.width * unitPx;
-      const height = state.baseplate.height * unitPx;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-
-      // Background
+      // Soft drop shadow behind baseplate on light surface
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
       ctx.fillStyle = state.baseplate.bgColor;
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
+      ctx.restore();
 
-      // Grid lines
-      if (state.settings.showGrid) {
+      // Clip to baseplate interior for crisp grid & pieces
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
+      ctx.clip();
+
+      // Visible world unit bounds (viewport culling for 4100x4100 performance!)
+      const minVisX = clamp(Math.floor((0 - bpLeft) / u) - 1, 0, state.baseplate.width);
+      const maxVisX = clamp(Math.ceil((viewW - bpLeft) / u) + 1, 0, state.baseplate.width);
+      const minVisY = clamp(Math.floor((0 - bpTop) / u) - 1, 0, state.baseplate.height);
+      const maxVisY = clamp(Math.ceil((viewH - bpTop) / u) + 1, 0, state.baseplate.height);
+
+      const gridStep = computeGridStep();
+      gridStepTextEl.textContent = gridStep.toLocaleString();
+
+      // Draw Grid Lines
+      if (state.settings.showGrid && u * gridStep >= 4) {
+        const startX = Math.floor(minVisX / gridStep) * gridStep;
+        const startY = Math.floor(minVisY / gridStep) * gridStep;
+        const majorEvery = gridStep === 1 ? 10 : gridStep * 5;
+
+        // Minor lines
         ctx.strokeStyle = state.baseplate.gridColor;
-        for (let x = 0; x <= state.baseplate.width; x++) {
-          ctx.lineWidth = x % 4 === 0 ? 1.5 * scale : 1 * scale;
-          ctx.beginPath();
-          ctx.moveTo(x * unitPx, 0);
-          ctx.lineTo(x * unitPx, height);
-          ctx.stroke();
-        }
-        for (let y = 0; y <= state.baseplate.height; y++) {
-          ctx.lineWidth = y % 4 === 0 ? 1.5 * scale : 1 * scale;
-          ctx.beginPath();
-          ctx.moveTo(0, y * unitPx);
-          ctx.lineTo(width, y * unitPx);
-          ctx.stroke();
-        }
-      }
-
-      // Shapes
-      state.shapes.forEach((s) => {
-        const x = s.x * unitPx;
-        const y = s.y * unitPx;
-        const w = s.w * unitPx;
-        const h = s.h * unitPx;
-
-        ctx.save();
-        ctx.globalAlpha = s.opacity;
-        ctx.fillStyle = s.fill;
-        ctx.strokeStyle = s.border;
-        ctx.lineWidth = 2 * scale;
-
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(x, y, w, h, 4 * scale);
-        ctx.fill();
+        for (let gx = startX; gx <= maxVisX; gx += gridStep) {
+          if (gx % majorEvery === 0) continue;
+          const sx = Math.round(bpLeft + gx * u) + 0.5;
+          ctx.moveTo(sx, Math.max(0, bpTop + minVisY * u));
+          ctx.lineTo(sx, Math.min(viewH, bpTop + maxVisY * u));
+        }
+        for (let gy = startY; gy <= maxVisY; gy += gridStep) {
+          if (gy % majorEvery === 0) continue;
+          const sy = Math.round(bpTop + gy * u) + 0.5;
+          ctx.moveTo(Math.max(0, bpLeft + minVisX * u), sy);
+          ctx.lineTo(Math.min(viewW, bpLeft + maxVisX * u), sy);
+        }
         ctx.stroke();
 
-        // Label & Dimensions
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = s.textColor;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // Major lines (slightly darker for clear hierarchy on light baseplate)
+        ctx.strokeStyle = darkenHex(state.baseplate.gridColor, 26);
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        const majorStartX = Math.floor(minVisX / majorEvery) * majorEvery;
+        const majorStartY = Math.floor(minVisY / majorEvery) * majorEvery;
+        for (let gx = majorStartX; gx <= maxVisX; gx += majorEvery) {
+          const sx = Math.round(bpLeft + gx * u) + 0.5;
+          ctx.moveTo(sx, Math.max(0, bpTop + minVisY * u));
+          ctx.lineTo(sx, Math.min(viewH, bpTop + maxVisY * u));
+        }
+        for (let gy = majorStartY; gy <= maxVisY; gy += majorEvery) {
+          const sy = Math.round(bpTop + gy * u) + 0.5;
+          ctx.moveTo(Math.max(0, bpLeft + minVisX * u), sy);
+          ctx.lineTo(Math.min(viewW, bpLeft + maxVisX * u), sy);
+        }
+        ctx.stroke();
 
-        const cx = x + w / 2;
-        const cy = y + h / 2;
-        const fSize = s.fontSize * scale;
+        // Axis coordinate ticks along top/left when zoomed enough
+        if (u * gridStep >= 36) {
+          ctx.fillStyle = '#475569';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (let gx = majorStartX; gx <= maxVisX; gx += majorEvery) {
+            const sx = bpLeft + gx * u + 3;
+            const sy = Math.max(bpTop + 3, 4);
+            if (sx > 0 && sx < viewW - 24) {
+              ctx.fillText(`${gx}`, sx, sy);
+            }
+          }
+        }
+      }
 
-        if (s.label && state.settings.showDimensions) {
-          ctx.font = `600 ${fSize}px Inter, sans-serif`;
-          ctx.fillText(s.label, cx, cy - fSize * 0.45);
-          ctx.font = `500 ${Math.max(8, s.fontSize - 2) * scale}px monospace`;
-          ctx.fillText(`${s.w}×${s.h}`, cx, cy + fSize * 0.65);
-        } else if (s.label) {
-          ctx.font = `600 ${fSize}px Inter, sans-serif`;
-          ctx.fillText(s.label, cx, cy);
-        } else if (state.settings.showDimensions) {
-          ctx.font = `500 ${Math.max(8, s.fontSize - 2) * scale}px monospace`;
-          ctx.fillText(`${s.w}×${s.h}`, cx, cy);
+      // Hover cell highlight
+      if (state.hoverGrid && state.hoverGrid.gx >= 0 && state.hoverGrid.gx < state.baseplate.width &&
+          state.hoverGrid.gy >= 0 && state.hoverGrid.gy < state.baseplate.height) {
+        const hx = bpLeft + state.hoverGrid.gx * u;
+        const hy = bpTop + state.hoverGrid.gy * u;
+        if (state.tool === 'draw') {
+          const pw = clamp(state.newPiece.w, 1, state.baseplate.width - state.hoverGrid.gx);
+          const ph = clamp(state.newPiece.h, 1, state.baseplate.height - state.hoverGrid.gy);
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+          ctx.fillRect(hx, hy, pw * u, ph * u);
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(hx, hy, pw * u, ph * u);
+        } else if (u >= 6) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+          ctx.fillRect(hx, hy, u, u);
+        }
+      }
+
+      // Draw all pieces in stack order (index 0 = bottom, last = top)
+      for (let i = 0; i < state.pieces.length; i++) {
+        const p = state.pieces[i];
+        const px = bpLeft + p.x * u;
+        const py = bpTop + p.y * u;
+        const pw = p.w * u;
+        const ph = p.h * u;
+
+        // Skip pieces completely outside viewport
+        if (px + pw < 0 || py + ph < 0 || px > viewW || py > viewH) continue;
+
+        const isSelected = p.id === state.selectedId;
+
+        ctx.save();
+        ctx.globalAlpha = clamp(p.opacity, 0.05, 1);
+
+        // Fill
+        ctx.fillStyle = p.fill;
+        ctx.fillRect(px, py, pw, ph);
+
+        // Border
+        ctx.strokeStyle = isSelected ? '#0f172a' : p.border;
+        ctx.lineWidth = isSelected ? 2.5 : 1.5;
+        ctx.strokeRect(px, py, pw, ph);
+
+        // Label & dimensions (only draw text if piece has enough pixel space to be legible)
+        const hasLabel = Boolean(p.label && p.label.trim().length > 0);
+        const showDims = state.settings.showDimensions;
+
+        if ((hasLabel || showDims) && pw >= 22 && ph >= 14) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = p.textColor || '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          const cx = px + pw / 2;
+          const cy = py + ph / 2;
+          const baseFont = clamp(Math.min(pw * 0.22, ph * 0.35, 16), 10, 18);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(px + 2, py + 2, Math.max(0, pw - 4), Math.max(0, ph - 4));
+          ctx.clip();
+
+          if (hasLabel && showDims && ph >= 28) {
+            ctx.font = `600 ${baseFont}px Inter, sans-serif`;
+            ctx.fillText(p.label, cx, cy - baseFont * 0.55);
+            ctx.font = `500 ${Math.max(9, baseFont - 2)}px "JetBrains Mono", monospace`;
+            ctx.fillText(`${p.w}×${p.h}`, cx, cy + baseFont * 0.65);
+          } else if (hasLabel) {
+            ctx.font = `600 ${baseFont}px Inter, sans-serif`;
+            ctx.fillText(p.label, cx, cy);
+          } else if (showDims) {
+            ctx.font = `500 ${Math.max(9, baseFont - 2)}px "JetBrains Mono", monospace`;
+            ctx.fillText(`${p.w}×${p.h}`, cx, cy);
+          }
+
+          ctx.restore();
         }
 
         ctx.restore();
+      }
+
+      // Draw-to-create rubber-band preview rectangle
+      if (dragCtx && dragCtx.mode === 'draw') {
+        const rx = Math.min(dragCtx.startGx, dragCtx.currGx);
+        const ry = Math.min(dragCtx.startGy, dragCtx.currGy);
+        const rw = Math.max(1, Math.abs(dragCtx.currGx - dragCtx.startGx) + (state.settings.snapToGrid ? 1 : 0));
+        const rh = Math.max(1, Math.abs(dragCtx.currGy - dragCtx.startGy) + (state.settings.snapToGrid ? 1 : 0));
+
+        const sx = bpLeft + rx * u;
+        const sy = bpTop + ry * u;
+        const sw = rw * u;
+        const sh = rh * u;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.setLineDash([]);
+
+        if (sw >= 36 && sh >= 18) {
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '600 12px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${Math.round(rw)}×${Math.round(rh)}`, sx + sw / 2, sy + sh / 2);
+        }
+        ctx.restore();
+      }
+
+      ctx.restore(); // End baseplate clip
+
+      // Baseplate outer boundary
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
+
+      // Selection outline & resize handles (drawn outside clip if needed so handles stay clear)
+      const sel = getSelectedPiece();
+      if (sel) {
+        const sx = bpLeft + sel.x * u;
+        const sy = bpTop + sel.y * u;
+        const sw = sel.w * u;
+        const sh = sel.h * u;
+
+        ctx.save();
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx, sy, sw, sh);
+
+        const handles = getResizeHandlesForPiece(sel);
+        for (const h of handles) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(h.cx - 5, h.cy - 5, 10, 10, 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      updateFooterStats();
+    }
+
+    function syncSelectedPieceEditor() {
+      const p = getSelectedPiece();
+      if (!p) {
+        noPieceSelectedEl.classList.remove('hidden');
+        selectedPieceEditorEl.classList.add('hidden');
+        return;
+      }
+      noPieceSelectedEl.classList.add('hidden');
+      selectedPieceEditorEl.classList.remove('hidden');
+
+      selPieceIdBadgeEl.textContent = p.id;
+      syncSelectedPieceInputs(p);
+    }
+
+    function syncSelectedPieceInputs(p) {
+      if (!p) return;
+      if (document.activeElement !== selLabelInput) selLabelInput.value = p.label || '';
+      if (document.activeElement !== selXInput) selXInput.value = p.x;
+      if (document.activeElement !== selYInput) selYInput.value = p.y;
+      if (document.activeElement !== selWInput) selWInput.value = p.w;
+      if (document.activeElement !== selHInput) selHInput.value = p.h;
+
+      selFillInput.value = p.fill;
+      selFillHexEl.textContent = p.fill.toUpperCase();
+      selBorderInput.value = p.border;
+      selTextColorInput.value = p.textColor;
+
+      const pct = Math.round(p.opacity * 100);
+      selOpacityInput.value = pct;
+      selOpacityValEl.textContent = `${pct}%`;
+    }
+
+    function syncToolbarToggles() {
+      // Tool buttons
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const isActive = btn.id === `tool${state.tool.charAt(0).toUpperCase() + state.tool.slice(1)}`;
+        btn.className = isActive
+          ? 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition'
+          : 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition';
       });
 
-      const a = document.createElement('a');
-      a.download = `gridcraft-${state.baseplate.width}x${state.baseplate.height}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      showToast('Exported PNG image!');
+      // Snap toggle
+      const snapBtn = document.getElementById('btnToggleSnap');
+      snapBtn.className = state.settings.snapToGrid
+        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-800/70 border-slate-700 text-slate-400';
+
+      // Grid toggle
+      const gridBtn = document.getElementById('btnToggleGrid');
+      gridBtn.className = state.settings.showGrid
+        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-500/15 border-blue-500/40 text-blue-300'
+        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-800/70 border-slate-700 text-slate-400';
+    }
+
+    function renderLayersList() {
+      const container = document.getElementById('layersList');
+      layerCountBadgeEl.textContent = String(state.pieces.length);
+
+      if (state.pieces.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No pieces on baseplate yet.</div>`;
+        return;
+      }
+
+      // Render top-most first so top layer is at top of list
+      const frag = document.createDocumentFragment();
+      for (let i = state.pieces.length - 1; i >= 0; i--) {
+        const p = state.pieces[i];
+        const isSel = p.id === state.selectedId;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
+          isSel
+            ? 'bg-blue-500/15 border-blue-500/50 text-white'
+            : 'bg-slate-950/70 border-slate-800 hover:border-slate-700 text-slate-300'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-4 h-4 rounded shrink-0 border border-white/20" style="background:${p.fill};opacity:${p.opacity}"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${p.label ? escapeHtml(p.label) : '<span class="text-slate-500 italic">Unlabeled</span>'}</div>
+              <div class="text-[10px] font-mono text-slate-400">${p.w}×${p.h} @ (${p.x}, ${p.y}) • L${i + 1}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono text-slate-500">${Math.round(p.opacity * 100)}%</span>
+        `;
+        row.addEventListener('click', () => selectPiece(p.id));
+        frag.appendChild(row);
+      }
+
+      container.innerHTML = '';
+      container.appendChild(frag);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateFooterStats() {
+      footerBaseDimsEl.textContent = `${state.baseplate.width}×${state.baseplate.height}`;
+      footerPieceStatsEl.textContent = `${state.pieces.length} ${state.pieces.length === 1 ? 'piece' : 'pieces'}`;
+    }
+
+    function initSwatchGrid() {
+      const grid = document.getElementById('swatchGrid');
+      grid.innerHTML = '';
+      PALETTE.forEach((sw) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = sw.fill;
+        btn.className = 'w-full aspect-square rounded-md border border-white/15 hover:scale-110 transition shadow-sm';
+        btn.style.backgroundColor = sw.fill;
+        btn.addEventListener('click', () => {
+          const p = getSelectedPiece();
+          if (!p) return;
+          p.fill = sw.fill;
+          p.border = sw.border;
+          p.textColor = sw.text;
+          commitHistory();
+          syncSelectedPieceInputs(p);
+          renderLayersList();
+          requestDraw();
+        });
+        grid.appendChild(btn);
+      });
     }
 
     // =========================================================================
-    // TABS & MODAL
+    // TAB SWITCHING & CONFIRM MODAL
     // =========================================================================
-    function switchTab(tab) {
-      if (tab === 'shape') {
-        tabShape.className = 'flex-1 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-blue-50/40 transition';
-        tabBaseplate.className = 'flex-1 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
-        panelShape.classList.remove('hidden');
-        panelBaseplate.classList.add('hidden');
-      } else {
-        tabBaseplate.className = 'flex-1 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-blue-50/40 transition';
-        tabShape.className = 'flex-1 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
-        panelBaseplate.classList.remove('hidden');
-        panelShape.classList.add('hidden');
-      }
+    function switchSidebarTab(tabName) {
+      document.querySelectorAll('.sidebar-tab').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-500 text-blue-400 bg-blue-500/5 transition'
+          : 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+      });
+      document.getElementById('panelPiece').classList.toggle('hidden', tabName !== 'piece');
+      document.getElementById('panelBaseplate').classList.toggle('hidden', tabName !== 'baseplate');
+      document.getElementById('panelLayers').classList.toggle('hidden', tabName !== 'layers');
+      if (tabName === 'layers') renderLayersList();
     }
 
-    // =========================================================================
-    // EVENT LISTENERS
-    // =========================================================================
-    baseplateEl.addEventListener('pointerdown', (e) => {
-      if (e.target === baseplateEl || e.target === shapesLayerEl) {
-        state.selectedId = null;
-        renderShapes();
-        renderInspector();
-      }
+    document.querySelectorAll('.sidebar-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchSidebarTab(btn.dataset.tab));
     });
 
-    btnAddRect.addEventListener('click', () => addShape('rect'));
-    btnAddSquare.addEventListener('click', () => addShape('square'));
+    function openConfirmModal(onOk) {
+      const modal = document.getElementById('confirmModal');
+      const btnOk = document.getElementById('btnConfirmOk');
+      const btnCancel = document.getElementById('btnConfirmCancel');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
 
-    btnSnapToggle.addEventListener('click', () => {
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        btnOk.removeEventListener('click', handleOk);
+        btnCancel.removeEventListener('click', cleanup);
+      };
+      const handleOk = () => {
+        cleanup();
+        onOk();
+      };
+
+      btnOk.addEventListener('click', handleOk);
+      btnCancel.addEventListener('click', cleanup);
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+    function setTool(t) {
+      state.tool = t;
+      syncToolbarToggles();
+      requestDraw();
+    }
+
+    document.getElementById('toolSelect').addEventListener('click', () => setTool('select'));
+    document.getElementById('toolDraw').addEventListener('click', () => setTool('draw'));
+    document.getElementById('toolPan').addEventListener('click', () => setTool('pan'));
+
+    document.getElementById('btnQuickAddRect').addEventListener('click', () => addPieceInCurrentView(false));
+    document.getElementById('btnQuickAddSquare').addEventListener('click', () => addPieceInCurrentView(true));
+    document.getElementById('btnCreateCenter').addEventListener('click', () => addPieceInCurrentView(state.newPiece.lockSquare));
+    document.getElementById('btnActivateDraw').addEventListener('click', () => {
+      setTool('draw');
+      showToast('Drag on the grid to draw a piece, or click to stamp');
+    });
+
+    document.getElementById('btnToggleSnap').addEventListener('click', () => {
       state.settings.snapToGrid = !state.settings.snapToGrid;
-      renderToolbarStates();
-      renderInspector();
+      syncAllUI();
       showToast(`Snap to Grid: ${state.settings.snapToGrid ? 'ON' : 'OFF'}`);
     });
 
-    btnGridToggle.addEventListener('click', () => {
+    document.getElementById('btnToggleGrid').addEventListener('click', () => {
       state.settings.showGrid = !state.settings.showGrid;
-      renderBaseplate();
-      renderToolbarStates();
-      renderInspector();
+      syncAllUI();
+      requestDraw();
     });
 
-    btnUndo.addEventListener('click', undo);
-    btnRedo.addEventListener('click', redo);
+    document.getElementById('btnUndo').addEventListener('click', undo);
+    document.getElementById('btnRedo').addEventListener('click', redo);
 
-    btnZoomIn.addEventListener('click', () => {
-      state.settings.zoom = clamp(Math.round((state.settings.zoom + 0.15) * 100) / 100, 0.4, 2.5);
-      renderBaseplate();
-      renderShapes();
+    document.getElementById('btnZoomIn').addEventListener('click', () => setZoomCentered(state.camera.zoom * 1.25));
+    document.getElementById('btnZoomOut').addEventListener('click', () => setZoomCentered(state.camera.zoom / 1.25));
+    zoomResetBtn.addEventListener('click', () => setZoomCentered(1.0));
+    document.getElementById('btnFitScreen').addEventListener('click', fitBaseplateToScreen);
+
+    document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+      document.getElementById('inspectorSidebar').classList.toggle('hidden');
+      resizeCanvasToContainer();
     });
 
-    btnZoomOut.addEventListener('click', () => {
-      state.settings.zoom = clamp(Math.round((state.settings.zoom - 0.15) * 100) / 100, 0.4, 2.5);
-      renderBaseplate();
-      renderShapes();
-    });
-
-    btnSaveJson.addEventListener('click', saveJson);
-    btnLoadJson.addEventListener('click', () => fileLoadInput.click());
-    fileLoadInput.addEventListener('change', (e) => {
-      if (e.target.files[0]) {
-        loadJson(e.target.files[0]);
-        e.target.value = '';
+    // New Piece Defaults bindings
+    btnLockNewSquare.addEventListener('click', () => {
+      state.newPiece.lockSquare = !state.newPiece.lockSquare;
+      lockNewSquareIcon.className = state.newPiece.lockSquare ? 'fa-solid fa-lock text-[10px]' : 'fa-solid fa-lock-open text-[10px]';
+      btnLockNewSquare.className = state.newPiece.lockSquare
+        ? 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-indigo-600/25 border-indigo-500/50 text-indigo-200'
+        : 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
+      if (state.newPiece.lockSquare) {
+        state.newPiece.h = state.newPiece.w;
+        newHInput.value = state.newPiece.h;
       }
     });
-    btnExportPng.addEventListener('click', exportPng);
 
-    btnToggleSidebar.addEventListener('click', () => {
-      inspectorSidebar.classList.toggle('hidden');
+    newWInput.addEventListener('input', () => {
+      const val = clamp(parseInt(newWInput.value, 10) || 1, 1, state.baseplate.width);
+      state.newPiece.w = val;
+      if (state.newPiece.lockSquare) {
+        state.newPiece.h = val;
+        newHInput.value = val;
+      }
     });
 
-    tabShape.addEventListener('click', () => switchTab('shape'));
-    tabBaseplate.addEventListener('click', () => switchTab('baseplate'));
-
-    // Shape Inspector Inputs
-    inpLabel.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.label = e.target.value;
-      renderShapes();
+    newHInput.addEventListener('input', () => {
+      const val = clamp(parseInt(newHInput.value, 10) || 1, 1, state.baseplate.height);
+      state.newPiece.h = val;
+      if (state.newPiece.lockSquare) {
+        state.newPiece.w = val;
+        newWInput.value = val;
+      }
     });
-    inpLabel.addEventListener('change', pushHistory);
 
-    const bindNumericInput = (el, prop, minVal = 0) => {
-      el.addEventListener('input', (e) => {
-        const s = getSelectedShape();
-        if (!s) return;
-        const val = parseFloat(e.target.value);
-        if (isNaN(val)) return;
-        s[prop] = Math.max(minVal, val);
-        renderShapes();
+    document.querySelectorAll('.preset-new-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [wRaw, hRaw] = btn.dataset.setNew.split(',').map(Number);
+        state.newPiece.w = clamp(wRaw, 1, state.baseplate.width);
+        state.newPiece.h = clamp(hRaw, 1, state.baseplate.height);
+        newWInput.value = state.newPiece.w;
+        newHInput.value = state.newPiece.h;
       });
-      el.addEventListener('change', pushHistory);
-    };
-    bindNumericInput(inpX, 'x', 0);
-    bindNumericInput(inpY, 'y', 0);
-    bindNumericInput(inpW, 'w', 1);
-    bindNumericInput(inpH, 'h', 1);
-
-    inpColor.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.fill = e.target.value;
-      colorHexLabel.textContent = e.target.value.toUpperCase();
-      renderShapes();
-    });
-    inpColor.addEventListener('change', pushHistory);
-
-    inpBorderColor.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.border = e.target.value;
-      borderHexLabel.textContent = e.target.value.toUpperCase();
-      renderShapes();
-    });
-    inpBorderColor.addEventListener('change', pushHistory);
-
-    inpOpacity.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.opacity = e.target.value / 100;
-      opacityLabel.textContent = `${e.target.value}%`;
-      renderShapes();
-    });
-    inpOpacity.addEventListener('change', pushHistory);
-
-    inpTextColor.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.textColor = e.target.value;
-      renderShapes();
-    });
-    inpTextColor.addEventListener('change', pushHistory);
-
-    inpFontSize.addEventListener('input', (e) => {
-      const s = getSelectedShape();
-      if (!s) return;
-      s.fontSize = parseInt(e.target.value, 10);
-      fontSizeLabel.textContent = `${s.fontSize}px`;
-      renderShapes();
-    });
-    inpFontSize.addEventListener('change', pushHistory);
-
-    // Layer Order & Actions
-    document.getElementById('btnBringFront').addEventListener('click', () => reorderShape('front'));
-    document.getElementById('btnMoveForward').addEventListener('click', () => reorderShape('forward'));
-    document.getElementById('btnMoveBackward').addEventListener('click', () => reorderShape('backward'));
-    document.getElementById('btnSendBack').addEventListener('click', () => reorderShape('back'));
-    document.getElementById('btnDuplicate').addEventListener('click', duplicateSelected);
-    document.getElementById('btnDelete').addEventListener('click', deleteSelected);
-
-    // Baseplate Inspector Inputs
-    inpBaseW.addEventListener('change', (e) => {
-      state.baseplate.width = clamp(parseInt(e.target.value, 10) || 32, 5, 100);
-      pushHistory();
-      renderAll();
-    });
-    inpBaseH.addEventListener('change', (e) => {
-      state.baseplate.height = clamp(parseInt(e.target.value, 10) || 32, 5, 100);
-      pushHistory();
-      renderAll();
-    });
-    inpBaseBg.addEventListener('input', (e) => {
-      state.baseplate.bgColor = e.target.value;
-      baseBgHex.textContent = e.target.value.toUpperCase();
-      renderBaseplate();
-    });
-    inpBaseBg.addEventListener('change', pushHistory);
-
-    inpGridColor.addEventListener('input', (e) => {
-      state.baseplate.gridColor = e.target.value;
-      gridColorHex.textContent = e.target.value.toUpperCase();
-      renderBaseplate();
-    });
-    inpGridColor.addEventListener('change', pushHistory);
-
-    chkShowGrid.addEventListener('change', (e) => {
-      state.settings.showGrid = e.target.checked;
-      renderBaseplate();
-      renderToolbarStates();
-    });
-    chkSnapGrid.addEventListener('change', (e) => {
-      state.settings.snapToGrid = e.target.checked;
-      renderToolbarStates();
-    });
-    chkShowDims.addEventListener('change', (e) => {
-      state.settings.showDimensions = e.target.checked;
-      renderShapes();
     });
 
-    // Clear All Confirmation Modal
-    const confirmModal = document.getElementById('confirmModal');
-    document.getElementById('btnClearAll').addEventListener('click', () => {
-      confirmModal.classList.remove('hidden');
-      confirmModal.classList.add('flex');
-    });
-    document.getElementById('btnConfirmCancel').addEventListener('click', () => {
-      confirmModal.classList.add('hidden');
-      confirmModal.classList.remove('flex');
-    });
-    document.getElementById('btnConfirmOk').addEventListener('click', () => {
-      state.shapes = [];
-      state.selectedId = null;
-      confirmModal.classList.add('hidden');
-      confirmModal.classList.remove('flex');
-      pushHistory();
-      renderAll();
-      showToast('Baseplate cleared');
+    newLabelInput.addEventListener('input', () => {
+      state.newPiece.label = newLabelInput.value;
     });
 
-    // Keyboard Shortcuts
-    window.addEventListener('keydown', (e) => {
-      const tag = document.activeElement.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    newColorInput.addEventListener('input', () => {
+      state.newPiece.fill = newColorInput.value;
+      state.newPiece.border = lightenHex(newColorInput.value, 45);
+      state.newPiece.textColor = getContrastingTextColor(newColorInput.value);
+      newColorHexEl.textContent = newColorInput.value.toUpperCase();
+    });
 
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (state.selectedId) {
-          e.preventDefault();
-          deleteSelected();
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    // Selected Piece Editor bindings
+    selLabelInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      p.label = selLabelInput.value;
+      renderLayersList();
+      requestDraw();
+    });
+    selLabelInput.addEventListener('change', commitHistory);
+
+    function bindSelNum(inputEl, prop, minVal, maxFn) {
+      inputEl.addEventListener('input', () => {
+        const p = getSelectedPiece();
+        if (!p) return;
+        const raw = parseInt(inputEl.value, 10);
+        if (isNaN(raw)) return;
+        p[prop] = clamp(raw, minVal, maxFn(p));
+        renderLayersList();
+        requestDraw();
+      });
+      inputEl.addEventListener('change', () => {
+        const p = getSelectedPiece();
+        if (p) syncSelectedPieceInputs(p);
+        commitHistory();
+      });
+    }
+
+    bindSelNum(selXInput, 'x', 0, (p) => Math.max(0, state.baseplate.width - p.w));
+    bindSelNum(selYInput, 'y', 0, (p) => Math.max(0, state.baseplate.height - p.h));
+    bindSelNum(selWInput, 'w', 1, (p) => Math.max(1, state.baseplate.width - p.x));
+    bindSelNum(selHInput, 'h', 1, (p) => Math.max(1, state.baseplate.height - p.y));
+
+    document.getElementById('btnMakeSquare').addEventListener('click', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      const side = clamp(p.w, 1, Math.min(state.baseplate.width - p.x, state.baseplate.height - p.y));
+      p.w = side;
+      p.h = side;
+      syncSelectedPieceInputs(p);
+      commitHistory();
+      renderLayersList();
+      requestDraw();
+    });
+
+    selFillInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      p.fill = selFillInput.value;
+      p.border = lightenHex(selFillInput.value, 45);
+      p.textColor = getContrastingTextColor(selFillInput.value);
+      selFillHexEl.textContent = selFillInput.value.toUpperCase();
+      selBorderInput.value = p.border;
+      selTextColorInput.value = p.textColor;
+      renderLayersList();
+      requestDraw();
+    });
+    selFillInput.addEventListener('change', commitHistory);
+
+    selBorderInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      p.border = selBorderInput.value;
+      requestDraw();
+    });
+    selBorderInput.addEventListener('change', commitHistory);
+
+    selTextColorInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      p.textColor = selTextColorInput.value;
+      requestDraw();
+    });
+    selTextColorInput.addEventListener('change', commitHistory);
+
+    selOpacityInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      const pct = parseInt(selOpacityInput.value, 10);
+      p.opacity = pct / 100;
+      selOpacityValEl.textContent = `${pct}%`;
+      renderLayersList();
+      requestDraw();
+    });
+    selOpacityInput.addEventListener('change', commitHistory);
+
+    document.getElementById('btnZFront').addEventListener('click', () => moveZOrder('front'));
+    document.getElementById('btnZForward').addEventListener('click', () => moveZOrder('forward'));
+    function createPiece({ x, y, w, h, label, fill, border, textColor, opacity = 0.78 }) {
+      const clampedW = clamp(Math.round(w) || 1, 1, state.baseplate.width);
+      const clampedH = clamp(Math.round(h) || 1, 1, state.baseplate.height);
+      const clampedX = clamp(Math.round(x) || 0, 0, Math.max(0, state.baseplate.width - clampedW));
+      const clampedY = clamp(Math.round(y) || 0, 0, Math.max(0, state.baseplate.height - clampedH));
+
+      const piece = {
+        id: `p-${nextPieceNum++}`,
+        x: clampedX,
+        y: clampedY,
+        w: clampedW,
+        h: clampedH,
+        label: (label || '').trim(),
+        fill: fill || '#2563eb',
+        border: border || darkenHex(fill || '#2563eb', 28),
+        textColor: textColor || getContrastingTextColor(fill || '#2563eb'),
+        opacity: clamp(opacity, 0.1, 1),
+      };
+
+      state.pieces.push(piece);
+      state.selectedId = piece.id;
+      commitHistory();
+      syncAllUI();
+      requestDraw();
+    }
+
+    baseWInput.addEventListener('change', () => applyBaseplateDimensions(baseWInput.value, baseHInput.value));
+    baseHInput.addEventListener('change', () => applyBaseplateDimensions(baseWInput.value, baseHInput.value));
+
+    document.querySelectorAll('.base-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [w, h] = btn.dataset.basePreset.split(',').map(Number);
+        applyBaseplateDimensions(w, h);
+        fitBaseplateToScreen();
+        showToast(`Baseplate set to ${w}×${h}`);
+      });
+    });
+
+    baseBgColorInput.addEventListener('input', () => {
+      state.baseplate.bgColor = baseBgColorInput.value;
+      baseBgHexEl.textContent = baseBgColorInput.value.toUpperCase();
+      requestDraw();
+    });
+    baseBgColorInput.addEventListener('change', commitHistory);
+
+    baseGridColorInput.addEventListener('input', () => {
+      state.baseplate.gridColor = baseGridColorInput.value;
+      baseGridHexEl.textContent = baseGridColorInput.value.toUpperCase();
+      requestDraw();
+    });
+    baseGridColorInput.addEventListener('change', commitHistory);
+
+    optSnapGridInput.addEventListener('change', () => {
+      state.settings.snapToGrid = optSnapGridInput.checked;
+      syncToolbarToggles();
+    });
+
+    optShowGridInput.addEventListener('change', () => {
+      state.settings.showGrid = optShowGridInput.checked;
+      syncToolbarToggles();
+      requestDraw();
+    });
+
+    optAdaptiveGridInput.addEventListener('change', () => {
+      state.settings.adaptiveGrid = optAdaptiveGridInput.checked;
+      requestDraw();
+    });
+
+    optShowDimsInput.addEventListener('change', () => {
+      state.settings.showDimensions = optShowDimsInput.checked;
+      requestDraw();
+    });
+
+    document.getElementById('btnClearAllPieces').addEventListener('click', () => {
+      openConfirmModal(() => {
+        state.pieces = [];
+        state.selectedId = null;
+        commitHistory();
+        syncAllUI();
+        requestDraw();
+        showToast('Cleared all pieces');
+      });
+    });
+
+    // =========================================================================
+    // JSON EXPORT / IMPORT
+    // =========================================================================
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const payload = {
+        app: 'GridCraft Studio',
+        version: 1,
+        baseplate: state.baseplate,
+        settings: state.settings,
+        pieces: state.pieces,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gridcraft-${state.baseplate.width}x${state.baseplate.height}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported layout JSON');
+    });
+    function syncToolbarToggles() {
+      // Tool buttons
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const isActive = btn.id === `tool${state.tool.charAt(0).toUpperCase() + state.tool.slice(1)}`;
+        btn.className = isActive
+          ? 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-xs transition'
+          : 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
+      });
+
+      // Snap toggle
+      const snapBtn = document.getElementById('btnToggleSnap');
+      snapBtn.className = state.settings.snapToGrid
+        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700'
+        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-white border-slate-200 text-slate-600';
+
+      // Grid toggle
+      const gridBtn = document.getElementById('btnToggleGrid');
+      gridBtn.className = state.settings.showGrid
+        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-50 border-blue-200 text-blue-700'
+        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-white border-slate-200 text-slate-600';
+    }
+
+    function renderLayersList() {
+      const container = document.getElementById('layersList');
+      layerCountBadgeEl.textContent = String(state.pieces.length);
+
+      if (state.pieces.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No pieces on baseplate yet.</div>`;
+        return;
+      }
+
+      // Render top-most first so top layer is at top of list
+      const frag = document.createDocumentFragment();
+      for (let i = state.pieces.length - 1; i >= 0; i--) {
+        const p = state.pieces[i];
+        const isSel = p.id === state.selectedId;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
+          isSel
+            ? 'bg-blue-50 border-blue-300 text-slate-900'
+            : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-4 h-4 rounded shrink-0 border border-slate-900/15" style="background:${p.fill};opacity:${p.opacity}"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${p.label ? escapeHtml(p.label) : '<span class="text-slate-400 italic">Unlabeled</span>'}</div>
+              <div class="text-[10px] font-mono text-slate-500">${p.w}×${p.h} @ (${p.x}, ${p.y}) • L${i + 1}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono text-slate-500">${Math.round(p.opacity * 100)}%</span>
+        `;
+        row.addEventListener('click', () => selectPiece(p.id));
+        frag.appendChild(row);
+      }
+
+      container.innerHTML = '';
+      container.appendChild(frag);
+    }
+
+    function initSwatchGrid() {
+      const grid = document.getElementById('swatchGrid');
+      grid.innerHTML = '';
+      PALETTE.forEach((sw) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = sw.fill;
+        btn.className = 'w-full aspect-square rounded-md border border-slate-900/15 hover:scale-110 transition shadow-2xs';
+        btn.style.backgroundColor = sw.fill;
+        btn.addEventListener('click', () => {
+          const p = getSelectedPiece();
+          if (!p) return;
+          p.fill = sw.fill;
+          p.border = sw.border;
+          p.textColor = sw.text;
+          commitHistory();
+          syncSelectedPieceInputs(p);
+          renderLayersList();
+          requestDraw();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // TAB SWITCHING & CONFIRM MODAL
+    // =========================================================================
+    function switchSidebarTab(tabName) {
+      document.querySelectorAll('.sidebar-tab').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-white transition'
+          : 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition';
+      });
+      document.getElementById('panelPiece').classList.toggle('hidden', tabName !== 'piece');
+      document.getElementById('panelBaseplate').classList.toggle('hidden', tabName !== 'baseplate');
+      document.getElementById('panelLayers').classList.toggle('hidden', tabName !== 'layers');
+      if (tabName === 'layers') renderLayersList();
+    }
+
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (state.selectedId) {
           e.preventDefault();
-          duplicateSelected();
+          deleteSelectedPiece();
         }
+      } else if (e.key.toLowerCase() === 'v') {
+        setTool('select');
+      } else if (e.key.toLowerCase() === 'r') {
+        setTool('draw');
+      } else if (e.key.toLowerCase() === 'h') {
+        setTool('pan');
+    // New Piece Defaults bindings
+    btnLockNewSquare.addEventListener('click', () => {
+      state.newPiece.lockSquare = !state.newPiece.lockSquare;
+      lockNewSquareIcon.className = state.newPiece.lockSquare ? 'fa-solid fa-lock text-[10px]' : 'fa-solid fa-lock-open text-[10px]';
+      btnLockNewSquare.className = state.newPiece.lockSquare
+        ? 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-indigo-50 border-indigo-200 text-indigo-700'
+        : 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-white border-slate-300 text-slate-700 hover:bg-slate-100';
+      if (state.newPiece.lockSquare) {
+        state.newPiece.h = state.newPiece.w;
+        newHInput.value = state.newPiece.h;
       }
     });
 
+    newColorInput.addEventListener('input', () => {
+      state.newPiece.fill = newColorInput.value;
+      state.newPiece.border = darkenHex(newColorInput.value, 28);
+      state.newPiece.textColor = getContrastingTextColor(newColorInput.value);
+      newColorHexEl.textContent = newColorInput.value.toUpperCase();
+    });
+
+    selFillInput.addEventListener('input', () => {
+      const p = getSelectedPiece();
+      if (!p) return;
+      p.fill = selFillInput.value;
+      p.border = darkenHex(selFillInput.value, 28);
+      p.textColor = getContrastingTextColor(selFillInput.value);
+      selFillHexEl.textContent = selFillInput.value.toUpperCase();
+      selBorderInput.value = p.border;
+      selTextColorInput.value = p.textColor;
+      renderLayersList();
+      requestDraw();
+    });
+    selFillInput.addEventListener('change', commitHistory);
+
+          state.baseplate = {
+            width: clamp(parseInt(data.baseplate.width, 10) || 64, 1, MAX_BASEPLATE),
+            height: clamp(parseInt(data.baseplate.height, 10) || 64, 1, MAX_BASEPLATE),
+            bgColor: data.baseplate.bgColor || '#ffffff',
+            gridColor: data.baseplate.gridColor || '#e2e8f0',
+          };
+          if (data.settings) {
+            state.settings.snapToGrid = data.settings.snapToGrid ?? true;
+            state.settings.showGrid = data.settings.showGrid ?? true;
+            state.settings.adaptiveGrid = data.settings.adaptiveGrid ?? true;
+            state.settings.showDimensions = data.settings.showDimensions ?? true;
+          }
+          state.pieces = data.pieces.map((p, idx) => ({
+            id: String(p.id || `p-${Date.now()}-${idx}`),
+            x: clamp(Number(p.x) || 0, 0, state.baseplate.width),
+            y: clamp(Number(p.y) || 0, 0, state.baseplate.height),
+            w: clamp(Number(p.w) || 1, 1, state.baseplate.width),
+            h: clamp(Number(p.h) || 1, 1, state.baseplate.height),
+            label: String(p.label || ''),
+            fill: String(p.fill || '#2563eb'),
+            border: String(p.border || '#1d4ed8'),
+            textColor: String(p.textColor || '#ffffff'),
+            opacity: clamp(Number(p.opacity ?? 0.78), 0.05, 1),
+          }));
+          state.selectedId = state.pieces[0]?.id || null;
+          commitHistory();
+          syncAllUI();
+          fitBaseplateToScreen();
+          showToast('Imported layout JSON');
+        } catch (_) {
+          showToast('Invalid JSON layout file');
+        }
+        jsonFileInput.value = '';
+      };
+      reader.readAsText(file);
+    });
+
     // =========================================================================
-    // INITIALIZE
+    // INITIALIZATION
     // =========================================================================
-    initColorPalette();
-    pushHistory();
-    renderAll();
+    initSwatchGrid();
+    commitHistory();
+    syncAllUI();
+    resizeCanvasToContainer();
+    fitBaseplateToScreen();
   </script>
 </body>
 </html>
