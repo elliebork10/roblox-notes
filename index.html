@@ -3,1750 +3,1951 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GridCraft Studio — 4100×4100 Baseplate & Layout Builder</title>
-  <!-- Tailwind CSS -->
+  <title>Baseplate Layout Builder</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <!-- Font Awesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-          },
-        },
-      },
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
     };
   </script>
-
   <style>
-    /* Custom scrollbars for light studio panels */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-
-    .no-select {
+    /* Ensure full-viewport layout without page-level scrollbars */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    input[type="range"] {
-      accent-color: #2563eb;
+    /* Custom subtle scrollbars for side panels */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
     }
 
-    /* Hide number input spinners for cleaner studio look */
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      opacity: 0.5;
+    /* Canvas styling */
+    #viewportCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #viewportCanvas.panning {
+      cursor: grabbing;
+    }
+    #viewportCanvas.moving-piece {
+      cursor: move;
+    }
+    #viewportCanvas.resizing-piece {
+      cursor: nwse-resize;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans h-screen w-screen overflow-hidden flex flex-col no-select">
-
-  <!-- TOP STUDIO TOOLBAR -->
-  <header class="h-13 bg-white/95 border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-30">
-    <!-- Left: Brand + Mode Switcher -->
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm shadow-blue-600/20 shrink-0">
-        <i class="fa-solid fa-border-all text-white text-sm"></i>
-      </div>
-      <div class="hidden md:block leading-tight mr-1">
-        <div class="text-sm font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
-          GridCraft <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">4100 Max</span>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <!-- Main Application Shell -->
+  <div id="app" class="flex flex-col w-screen h-screen overflow-hidden bg-slate-50">
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Grid & Pieces Logo SVG -->
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <rect x="7" y="7" width="6" height="6" rx="1" />
+            <rect x="11" y="11" width="6" height="6" rx="1" />
+          </svg>
         </div>
-        <div class="text-[11px] text-slate-500">Canvas Baseplate & Piece Planner</div>
-      </div>
-
-      <!-- Tool Mode Segmented Control -->
-      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 gap-0.5">
-        <button id="toolSelect" title="Select, Move & Resize Pieces (V)"
-          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition">
-          <i class="fa-solid fa-arrow-pointer text-[11px]"></i>
-          <span class="hidden sm:inline">Select</span>
-        </button>
-        <button id="toolDraw" title="Drag on Grid to Create Piece or Click to Stamp (R)"
-          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition">
-          <i class="fa-solid fa-vector-square text-[11px]"></i>
-          <span class="hidden sm:inline">Draw / Stamp</span>
-        </button>
-        <button id="toolPan" title="Pan Canvas (H or Space + Drag or Middle Click)"
-          class="tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition">
-          <i class="fa-solid fa-hand text-[11px]"></i>
-          <span class="hidden sm:inline">Pan</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Center: Quick Create, Snap, Grid, History, Zoom -->
-    <div class="flex items-center gap-1.5 overflow-x-auto py-0.5">
-      <button id="btnQuickAddRect" title="Add Configured Rectangle"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium shadow-2xs transition shrink-0">
-        <i class="fa-regular fa-square text-blue-600"></i>
-        <span class="hidden lg:inline">+ Rect</span>
-      </button>
-      <button id="btnQuickAddSquare" title="Add Configured Square (N×N)"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-medium shadow-2xs transition shrink-0">
-        <i class="fa-solid fa-square text-indigo-600"></i>
-        <span class="hidden lg:inline">+ Square</span>
-      </button>
-
-      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
-
-      <!-- Snap Toggle -->
-      <button id="btnToggleSnap" title="Snap to Integer Grid (S)"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700">
-        <i class="fa-solid fa-magnet text-[11px]"></i>
-        <span class="hidden xl:inline">Snap</span>
-      </button>
-
-      <!-- Grid Lines Toggle -->
-      <button id="btnToggleGrid" title="Toggle Grid Lines (G)"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-50 border-blue-200 text-blue-700">
-        <i class="fa-solid fa-grid-2 text-[11px]"></i>
-        <span class="hidden xl:inline">Grid</span>
-      </button>
-
-      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
-
-      <!-- Undo / Redo -->
-      <button id="btnUndo" title="Undo (Ctrl+Z)" disabled
-        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none border border-slate-200 text-slate-700 flex items-center justify-center transition shrink-0">
-        <i class="fa-solid fa-rotate-left text-xs"></i>
-      </button>
-      <button id="btnRedo" title="Redo (Ctrl+Y)" disabled
-        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none border border-slate-200 text-slate-700 flex items-center justify-center transition shrink-0">
-        <i class="fa-solid fa-rotate-right text-xs"></i>
-      </button>
-
-      <div class="h-5 w-px bg-slate-200 mx-0.5 shrink-0"></div>
-
-      <!-- Zoom Controls -->
-      <div class="flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5 shrink-0">
-        <button id="btnZoomOut" title="Zoom Out"
-          class="w-7 h-7 rounded-md hover:bg-white text-slate-700 flex items-center justify-center transition">
-          <i class="fa-solid fa-minus text-[10px]"></i>
-        </button>
-        <button id="btnZoomReset" title="Reset Zoom (100%)"
-          class="px-2 text-[11px] font-mono font-medium text-slate-800 hover:text-slate-950 min-w-[52px] text-center transition">
-          100%
-        </button>
-        <button id="btnZoomIn" title="Zoom In"
-          class="w-7 h-7 rounded-md hover:bg-white text-slate-700 flex items-center justify-center transition">
-          <i class="fa-solid fa-plus text-[10px]"></i>
-        </button>
-        <button id="btnFitScreen" title="Fit Baseplate to Screen (F)"
-          class="px-2 h-7 rounded-md hover:bg-white text-[11px] font-semibold text-blue-600 hover:text-blue-700 transition border-l border-slate-200 ml-0.5">
-          Fit
-        </button>
-      </div>
-    </div>
-
-    <!-- Right: JSON Import/Export & Sidebar Toggle -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnExportJson" title="Export Layout as JSON"
-        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition">
-        <i class="fa-solid fa-file-export text-[11px] text-slate-500"></i>
-        <span class="hidden xl:inline">Export</span>
-      </button>
-      <button id="btnImportJson" title="Import Layout JSON"
-        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition">
-        <i class="fa-solid fa-file-import text-[11px] text-slate-500"></i>
-        <span class="hidden xl:inline">Import</span>
-      </button>
-      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
-
-      <button id="btnToggleSidebar" title="Toggle Inspector Sidebar"
-        class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center transition">
-        <i class="fa-solid fa-sliders text-xs"></i>
-      </button>
-    </div>
-  </header>
-
-  <!-- MAIN WORKSPACE -->
-  <div class="flex-1 flex min-h-0 overflow-hidden relative">
-
-    <!-- CANVAS VIEWPORT -->
-    <main id="canvasViewport" class="flex-1 relative overflow-hidden bg-slate-100 cursor-grab">
-      <canvas id="gridCanvas" class="block w-full h-full"></canvas>
-
-      <!-- Top-Left Floating Status & Grid Step Pill -->
-      <div class="fixed top-16 left-4 flex flex-wrap items-center gap-2 pointer-events-none z-20">
-        <div id="coordBadge"
-          class="px-3 py-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 flex items-center gap-2">
-          <span class="text-slate-500">XY:</span>
-          <span id="coordText" class="text-blue-600 font-semibold">— , —</span>
-        </div>
-        <div id="gridStepBadge"
-          class="px-3 py-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-mono text-slate-700 flex items-center gap-1.5">
-          <i class="fa-solid fa-border-none text-slate-400 text-[10px]"></i>
-          <span>Grid step: <strong id="gridStepText" class="text-emerald-700">1</strong> unit</span>
-        </div>
-        <div id="overlapCycleBadge" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-medium shadow-sm pointer-events-auto cursor-pointer"
-          title="Click to cycle through overlapping pieces at this spot">
-          <i class="fa-solid fa-layer-group mr-1 text-amber-600"></i><span id="overlapCycleText">Stacked pieces</span>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-semibold text-slate-900 leading-tight truncate">
+            Baseplate Layout Builder
+          </h1>
+          <p class="text-[11px] text-slate-500 hidden md:block">
+            Up to 4100×4100 baseplate • Overlapping pieces • Auto-saved locally
+          </p>
         </div>
       </div>
 
-      <!-- Bottom-Left Subtle Controls Guide -->
-      <div class="fixed bottom-3 left-4 hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-white/90 backdrop-blur border border-slate-200 shadow-2xs text-[11px] text-slate-600 pointer-events-none z-20">
-        <span><strong class="text-slate-800">Wheel</strong> Zoom</span>
-        <span>•</span>
-        <span><strong class="text-slate-800">Space / Mid-Drag / Pan</strong> Move View</span>
-        <span>•</span>
-        <span><strong class="text-slate-800">Drag Piece</strong> Move</span>
-        <span>•</span>
-        <span><strong class="text-slate-800">Handles</strong> Resize</span>
-        <span>•</span>
-        <span><strong class="text-slate-800">Del</strong> Remove</span>
+      <!-- Save & Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Auto-save status indicator -->
+        <div id="saveBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title="Changes automatically save to your browser's localStorage">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="saveBadgeText">Saved</span>
+        </div>
+
+        <!-- Mobile Drawer Toggle -->
+        <button id="toggleSidebarBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <span>Controls</span>
+        </button>
+
+        <!-- Export JSON -->
+        <button id="exportJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs transition" title="Download layout as JSON file">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="hidden sm:inline">Export</span>
+        </button>
+
+        <!-- Import JSON -->
+        <label for="importJsonInput" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs transition" title="Import layout from a JSON file">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span class="hidden sm:inline">Import</span>
+        </label>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+
+        <!-- Clear All -->
+        <button id="clearAllBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition" title="Remove all pieces from baseplate">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          </svg>
+          <span class="hidden sm:inline">Clear All</span>
+        </button>
       </div>
-    </main>
+    </header>
 
-    <!-- RIGHT STUDIO SIDEBAR -->
-    <aside id="inspectorSidebar"
-      class="w-80 sm:w-96 bg-white border-l border-slate-200 flex flex-col shrink-0 z-20 shadow-lg transition-all duration-200">
+    <!-- Main Workspace: Canvas + Inspector/Controls Sidebar -->
+    <div class="flex-1 flex min-h-0 relative overflow-hidden">
+      <!-- Interactive 2D Viewport Area -->
+      <main id="canvasContainer" class="flex-1 relative min-w-0 h-full bg-slate-100 overflow-hidden">
+        <canvas id="viewportCanvas"></canvas>
 
-      <!-- Tabs -->
-      <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 shrink-0">
-        <button id="tabPiece" data-tab="piece"
-          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-white transition">
-          <i class="fa-solid fa-cube mr-1"></i>Piece
-        </button>
-        <button id="tabBaseplate" data-tab="baseplate"
-          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
-          <i class="fa-solid fa-table-cells-large mr-1"></i>Baseplate
-        </button>
-        <button id="tabLayers" data-tab="layers"
-          class="sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
-          <i class="fa-solid fa-bars-staggered mr-1"></i>Pieces (<span id="layerCountBadge">0</span>)
-        </button>
-      </div>
+        <!-- Top-Left Canvas Quick Toggles -->
+        <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl p-1.5 shadow-sm">
+          <!-- Snap to Grid Toggle -->
+          <button id="snapToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition border" aria-pressed="true">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+            </svg>
+            <span id="snapToggleLabel">Snap: ON</span>
+          </button>
 
-      <!-- Scrollable Tab Body -->
-      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+          <!-- Grid Lines Toggle -->
+          <button id="gridToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition border" aria-pressed="true">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+              <line x1="15" y1="3" x2="15" y2="21" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <line x1="3" y1="15" x2="21" y2="15" />
+            </svg>
+            <span id="gridToggleLabel">Grid: ON</span>
+          </button>
 
-        <!-- =============================================================== -->
-        <!-- TAB 1: PIECE CREATOR & SELECTED PIECE EDITOR                   -->
-        <!-- =============================================================== -->
-        <div id="panelPiece" class="space-y-5">
+          <!-- Labels Toggle -->
+          <button id="labelsToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition border" aria-pressed="true">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7V4h16v3" />
+              <path d="M9 20h6" />
+              <path d="M12 4v16" />
+            </svg>
+            <span id="labelsToggleLabel">Labels: ON</span>
+          </button>
+        </div>
 
-          <!-- NEW PIECE CONFIGURATOR (Used for Quick Add & Draw/Stamp Tool) -->
-          <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <i class="fa-solid fa-plus-circle text-blue-600"></i>New Piece Defaults
-              </h2>
-              <button id="btnLockNewSquare" title="Lock Width = Height for Square"
-                class="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-white border-slate-300 text-slate-700 hover:bg-slate-100">
-                <i class="fa-solid fa-lock-open text-[10px]" id="lockNewSquareIcon"></i>
-                <span>Square Lock</span>
-              </button>
-            </div>
+        <!-- Bottom-Left Zoom & View Controls -->
+        <div class="absolute bottom-3 left-3 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl p-1.5 shadow-sm">
+          <button id="zoomOutBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center justify-center transition" title="Zoom Out (Wheel Down)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
 
-            <!-- Width & Height (1 .. baseplate max, up to 4100) -->
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-                <label class="text-[10px] font-mono uppercase text-slate-500 block">Width (1–<span class="max-dim-label">4100</span>)</label>
-                <input id="newW" type="number" min="1" max="4100" value="12"
-                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 focus:outline-none mt-0.5" />
-              </div>
-              <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-                <label class="text-[10px] font-mono uppercase text-slate-500 block">Height (1–<span class="max-dim-label">4100</span>)</label>
-                <input id="newH" type="number" min="1" max="4100" value="8"
-                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 focus:outline-none mt-0.5" />
-              </div>
-            </div>
+          <button id="zoomResetBtn" type="button" class="px-2.5 h-8 rounded-lg hover:bg-slate-100 text-xs font-mono font-medium text-slate-800 transition" title="Reset Zoom & Pan to Fit Baseplate">
+            <span id="zoomPercentText">100%</span>
+          </button>
 
-            <!-- Quick Size Chips (including 1x1 and squares) -->
-            <div class="flex flex-wrap gap-1.5">
-              <button data-set-new="1,1" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">1×1</button>
-              <button data-set-new="4,4" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">4×4</button>
-              <button data-set-new="10,10" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">10×10</button>
-              <button data-set-new="25,15" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">25×15</button>
-              <button data-set-new="100,100" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">100×100</button>
-              <button data-set-new="500,250" class="preset-new-btn px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700 transition">500×250</button>
-            </div>
+          <button id="zoomInBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center justify-center transition" title="Zoom In (Wheel Up)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
 
-            <!-- New Piece Label & Color -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label class="text-[10px] font-mono uppercase text-slate-500 block mb-1">Label</label>
-                <input id="newLabel" type="text" placeholder="Optional label..."
-                  class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
-              </div>
-              <div>
-                <label class="text-[10px] font-mono uppercase text-slate-500 block mb-1">Fill Color</label>
-                <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2 py-1">
-                  <input id="newColor" type="color" value="#2563eb" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0" />
-                  <span id="newColorHex" class="text-xs font-mono text-slate-700">#2563EB</span>
-                </div>
-              </div>
-            </div>
+          <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
 
-            <!-- Action Buttons -->
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button id="btnCreateCenter"
-                class="py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-plus"></i>Add to View
-              </button>
-              <button id="btnActivateDraw"
-                class="py-2 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-crop-simple"></i>Drag on Grid
-              </button>
-            </div>
-          </section>
+          <button id="fitBaseplateBtn" type="button" class="px-2.5 h-8 rounded-lg hover:bg-slate-100 text-xs font-medium text-slate-700 transition" title="Fit entire baseplate in view">
+            Fit View
+          </button>
+        </div>
 
-          <!-- SELECTED PIECE EDITOR -->
-          <section class="border-t border-slate-200 pt-4">
-            <div id="noPieceSelected" class="py-8 text-center space-y-2.5 bg-slate-50 rounded-xl border border-dashed border-slate-300 px-4">
-              <div class="w-10 h-10 mx-auto rounded-xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center">
-                <i class="fa-solid fa-mouse-pointer text-sm"></i>
-              </div>
-              <p class="text-xs font-semibold text-slate-800">No piece selected</p>
-              <p class="text-[11px] text-slate-500 leading-relaxed">
-                Click any piece on the canvas to edit its label, color, size (1×1 up to baseplate), position, opacity, or layer order.
-              </p>
-            </div>
+        <!-- Bottom-Right Coordinates & Baseplate Telemetry -->
+        <div class="hidden sm:flex absolute bottom-3 right-3 z-10 items-center gap-3 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl px-3 py-2 shadow-sm text-xs font-mono text-slate-600">
+          <div>
+            <span class="text-slate-400">Plate:</span>
+            <span id="telemetryPlate" class="text-slate-800 font-medium">64×64</span>
+          </div>
+          <div class="w-px h-3.5 bg-slate-200"></div>
+          <div>
+            <span class="text-slate-400">Pieces:</span>
+            <span id="telemetryCount" class="text-slate-800 font-medium">0</span>
+          </div>
+          <div class="w-px h-3.5 bg-slate-200"></div>
+          <div class="min-w-[92px] text-right">
+            <span class="text-slate-400">Pos:</span>
+            <span id="telemetryCursor" class="text-slate-800 font-medium">—</span>
+          </div>
+        </div>
 
-            <div id="selectedPieceEditor" class="hidden space-y-4">
+        <!-- Non-blocking Toast / Notification Banner -->
+        <div id="statusToast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg border border-slate-700 transition-all">
+          <span id="statusToastText"></span>
+        </div>
+
+        <!-- Inline Confirm Bar for Clear All -->
+        <div id="confirmClearBar" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white border border-rose-200 shadow-lg text-xs">
+          <span class="font-medium text-slate-800">Delete all pieces on this baseplate?</span>
+          <button id="confirmClearYes" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition">
+            Yes, Clear All
+          </button>
+          <button id="confirmClearNo" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            Cancel
+          </button>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Baseplate Settings, Add Piece, Selected Piece Inspector & Piece Stack -->
+      <aside id="sidebarPanel" class="fixed lg:static inset-y-0 right-0 z-30 w-80 sm:w-96 max-w-[92vw] bg-white border-l border-slate-200 flex flex-col h-full transform translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-xl lg:shadow-none">
+        <!-- Sidebar Top Tabs -->
+        <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50/70 p-1 shrink-0 gap-1">
+          <button id="tabCreateBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-blue-700 shadow-2xs border border-slate-200/80">
+            <span>Add & Plate</span>
+          </button>
+          <button id="tabInspectorBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/60">
+            <span>Selected</span>
+            <span id="selectedBadgeDot" class="hidden w-2 h-2 rounded-full bg-blue-600"></span>
+          </button>
+          <button id="tabLayersBtn" type="button" class="py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/60">
+            <span>Pieces</span>
+            <span id="layerCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700 font-mono">0</span>
+          </button>
+        </div>
+
+        <!-- Scrollable Tab Content Area -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+          <!-- TAB 1: ADD PIECE & BASEPLATE CONFIGURATION -->
+          <div id="tabCreateContent" class="space-y-5">
+            <!-- Add New Piece Card -->
+            <section class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-3.5 space-y-3.5">
               <div class="flex items-center justify-between">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
-                  <i class="fa-solid fa-sliders"></i>Selected Piece
-                </h2>
-                <span id="selPieceIdBadge" class="text-[10px] font-mono text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">#1</span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Add New Piece</h2>
+                <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5 text-[11px] font-medium">
+                  <button id="shapeRectBtn" type="button" class="px-2 py-0.5 rounded-md bg-white text-slate-900 shadow-2xs transition">Rectangle</button>
+                  <button id="shapeSquareBtn" type="button" class="px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 transition">Square</button>
+                </div>
               </div>
 
-              <!-- Label -->
+              <!-- Label Input -->
               <div>
-                <label class="text-[11px] font-medium text-slate-600 block mb-1">Custom Label</label>
-                <input id="selLabel" type="text" placeholder="Enter label text..."
-                  class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-500 rounded-lg px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none" />
+                <label for="newPieceLabel" class="block text-xs font-medium text-slate-700 mb-1">Label</label>
+                <input id="newPieceLabel" type="text" maxlength="80" placeholder="e.g., Main Hall, Zone A, Core" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
               </div>
 
-              <!-- X, Y, Width, Height -->
-              <div class="space-y-2">
+              <!-- Width & Height Inputs (1 to 4100) -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="newPieceW" class="block text-xs font-medium text-slate-700 mb-1">Width (1–4100)</label>
+                  <input id="newPieceW" type="number" min="1" max="4100" value="12" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+                <div>
+                  <label for="newPieceH" class="block text-xs font-medium text-slate-700 mb-1">Height (1–4100)</label>
+                  <input id="newPieceH" type="number" min="1" max="4100" value="8" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+              </div>
+
+              <!-- Position X & Y Inputs -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="newPieceX" class="block text-xs font-medium text-slate-700 mb-1">Start X</label>
+                  <input id="newPieceX" type="number" step="1" value="4" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+                <div>
+                  <label for="newPieceY" class="block text-xs font-medium text-slate-700 mb-1">Start Y</label>
+                  <input id="newPieceY" type="number" step="1" value="4" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+              </div>
+
+              <!-- Quick Size Presets -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] text-slate-500 mr-0.5">Quick sizes:</span>
+                <button type="button" data-preset-size="1x1" class="quick-size-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">1×1</button>
+                <button type="button" data-preset-size="4x4" class="quick-size-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">4×4</button>
+                <button type="button" data-preset-size="16x16" class="quick-size-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">16×16</button>
+                <button type="button" data-preset-size="64x32" class="quick-size-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">64×32</button>
+                <button type="button" data-preset-size="250x250" class="quick-size-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">250×250</button>
+              </div>
+
+              <!-- Color Palette Swatches + Custom Color Picker -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="newPieceColor" class="text-xs font-medium text-slate-700">Piece Color</label>
+                  <span id="newPieceColorHex" class="text-[11px] font-mono text-slate-500">#3B82F6</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="newPieceColor" type="color" value="#3b82f6" class="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer bg-white p-0.5 shrink-0" />
+                  <div id="newColorSwatches" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+              </div>
+
+              <!-- Create Piece CTA -->
+              <button id="addPieceBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add Piece to Baseplate</span>
+              </button>
+            </section>
+
+            <!-- Main Baseplate Configuration Card -->
+            <section class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-3.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Main Baseplate</h2>
+                <span class="text-[11px] font-mono text-slate-500">Max 4100×4100</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="plateWidthInput" class="block text-xs font-medium text-slate-700 mb-1">Plate Width</label>
+                  <input id="plateWidthInput" type="number" min="1" max="4100" value="64" class="w-full px-2.5 py-1.5 text-sm font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+                <div>
+                  <label for="plateHeightInput" class="block text-xs font-medium text-slate-700 mb-1">Plate Height</label>
+                  <input id="plateHeightInput" type="number" min="1" max="4100" value="64" class="w-full px-2.5 py-1.5 text-sm font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+              </div>
+
+              <!-- Baseplate Presets including 4100x4100 -->
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-plate-size="32x32" class="plate-preset-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 transition">32×32</button>
+                <button type="button" data-plate-size="64x64" class="plate-preset-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 transition">64×64</button>
+                <button type="button" data-plate-size="256x256" class="plate-preset-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 transition">256×256</button>
+                <button type="button" data-plate-size="1024x1024" class="plate-preset-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 transition">1024×1024</button>
+                <button type="button" data-plate-size="4100x4100" class="plate-preset-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold transition">4100×4100</button>
+              </div>
+
+              <!-- Baseplate Surface Color -->
+              <div class="flex items-center justify-between pt-1">
+                <label for="plateColorInput" class="text-xs font-medium text-slate-700">Baseplate Color</label>
+                <div class="flex items-center gap-2">
+                  <span id="plateColorHex" class="text-xs font-mono text-slate-500">#FFFFFF</span>
+                  <input id="plateColorInput" type="color" value="#ffffff" class="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer bg-white p-0.5" />
+                </div>
+              </div>
+            </section>
+
+            <!-- Quick Help / Controls Card -->
+            <section class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 text-xs text-slate-600 space-y-1.5">
+              <div class="font-semibold text-slate-800">Canvas Controls</div>
+              <p><span class="font-medium text-slate-800">Drag piece:</span> Move (snaps if Snap is ON)</p>
+              <p><span class="font-medium text-slate-800">Drag corner handle:</span> Resize piece</p>
+              <p><span class="font-medium text-slate-800">Drag empty space / Middle-drag:</span> Pan view</p>
+              <p><span class="font-medium text-slate-800">Scroll wheel:</span> Zoom in / out smoothly</p>
+              <p><span class="font-medium text-slate-800">Delete / Backspace:</span> Delete selected piece</p>
+            </section>
+          </div>
+
+          <!-- TAB 2: SELECTED PIECE INSPECTOR -->
+          <div id="tabInspectorContent" class="hidden space-y-4">
+            <div id="noSelectionState" class="text-center py-10 px-4 bg-slate-50 border border-dashed border-slate-300 rounded-2xl space-y-2">
+              <p class="text-sm font-medium text-slate-700">No piece selected</p>
+              <p class="text-xs text-slate-500">Click any rectangle or square on the baseplate to edit its label, size, position, color, or stacking order.</p>
+            </div>
+
+            <div id="selectionEditor" class="hidden space-y-4">
+              <div class="bg-slate-50/90 border border-slate-200 rounded-2xl p-3.5 space-y-3.5">
                 <div class="flex items-center justify-between">
-                  <label class="text-[11px] font-medium text-slate-600">Position & Dimensions (units)</label>
-                  <button id="btnMakeSquare" title="Set Height = Width to make a Square"
-                    class="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
-                    <i class="fa-regular fa-square text-[10px]"></i>Make Square (W=H)
+                  <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Edit Selected Piece</h2>
+                  <span id="selectedIdBadge" class="text-[11px] font-mono text-slate-400"></span>
+                </div>
+
+                <!-- Label -->
+                <div>
+                  <label for="editPieceLabel" class="block text-xs font-medium text-slate-700 mb-1">Label</label>
+                  <input id="editPieceLabel" type="text" maxlength="80" placeholder="Piece label..." class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                </div>
+
+                <!-- Position X & Y -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="editPieceX" class="block text-xs font-medium text-slate-700 mb-1">X Position</label>
+                    <input id="editPieceX" type="number" step="1" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                  </div>
+                  <div>
+                    <label for="editPieceY" class="block text-xs font-medium text-slate-700 mb-1">Y Position</label>
+                    <input id="editPieceY" type="number" step="1" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                  </div>
+                </div>
+
+                <!-- Width & Height -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="editPieceW" class="block text-xs font-medium text-slate-700 mb-1">Width (1–4100)</label>
+                    <input id="editPieceW" type="number" min="1" max="4100" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                  </div>
+                  <div>
+                    <label for="editPieceH" class="block text-xs font-medium text-slate-700 mb-1">Height (1–4100)</label>
+                    <input id="editPieceH" type="number" min="1" max="4100" class="w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-900" />
+                  </div>
+                </div>
+
+                <!-- Make Square Helper -->
+                <div class="flex items-center justify-between pt-0.5">
+                  <span class="text-xs text-slate-500">Shape ratio</span>
+                  <button id="makeSquareBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+                    Match Width & Height (Square)
                   </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                    <span class="text-xs font-mono text-slate-400">X</span>
-                    <input id="selX" type="number" step="1"
-                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
+                <!-- Color Picker & Swatches -->
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label for="editPieceColor" class="text-xs font-medium text-slate-700">Color</label>
+                    <span id="editPieceColorHex" class="text-[11px] font-mono text-slate-500">#3B82F6</span>
                   </div>
-                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                    <span class="text-xs font-mono text-slate-400">Y</span>
-                    <input id="selY" type="number" step="1"
-                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
-                  </div>
-                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                    <span class="text-xs font-mono text-slate-400">W</span>
-                    <input id="selW" type="number" min="1" step="1"
-                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
-                  </div>
-                  <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                    <span class="text-xs font-mono text-slate-400">H</span>
-                    <input id="selH" type="number" min="1" step="1"
-                      class="w-24 bg-transparent text-right font-mono text-sm font-medium text-slate-900 focus:outline-none" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Colors & Swatches -->
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <label class="text-[11px] font-medium text-slate-600">Fill & Border Color</label>
                   <div class="flex items-center gap-2">
-                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Fill Color">
-                      <input id="selFill" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-                      <span id="selFillHex" class="text-[10px] font-mono text-slate-600">#2563EB</span>
-                    </div>
-                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Border Color">
-                      <input id="selBorder" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-                    </div>
-                    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5" title="Label Text Color">
-                      <input id="selTextColor" type="color" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-                    </div>
+                    <input id="editPieceColor" type="color" class="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer bg-white p-0.5 shrink-0" />
+                    <div id="editColorSwatches" class="flex flex-wrap gap-1.5 flex-1"></div>
                   </div>
                 </div>
-
-                <!-- Swatch Palette -->
-                <div id="swatchGrid" class="grid grid-cols-8 gap-1.5"></div>
               </div>
 
-              <!-- Opacity Slider (Great for overlapping pieces!) -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px]">
-                  <span class="text-slate-600 font-medium">Opacity (Overlap Visibility)</span>
-                  <span id="selOpacityVal" class="font-mono text-slate-800">78%</span>
-                </div>
-                <input id="selOpacity" type="range" min="10" max="100" value="78" class="w-full" />
-              </div>
-
-              <!-- Overlap / Z-Order Controls -->
-              <div class="space-y-1.5 pt-1">
-                <label class="text-[11px] font-medium text-slate-600 block">Overlap / Layer Order</label>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <button id="btnZFront" title="Bring to Front"
-                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
-                    <i class="fa-solid fa-angles-up text-[10px] text-blue-600"></i>
-                    <span>Front</span>
+              <!-- Overlap / Stacking Order Controls -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Overlap / Layer Order</h3>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="bringFrontBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition flex items-center justify-center gap-1.5">
+                    <span>Bring to Front</span>
                   </button>
-                  <button id="btnZForward" title="Bring Forward"
-                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
-                    <i class="fa-solid fa-angle-up text-[10px]"></i>
-                    <span>Forward</span>
-                  </button>
-                  <button id="btnZBackward" title="Send Backward"
-                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
-                    <i class="fa-solid fa-angle-down text-[10px]"></i>
-                    <span>Back</span>
-                  </button>
-                  <button id="btnZBott" title="Send to Back"
-                    class="py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium transition flex flex-col items-center gap-0.5">
-                    <i class="fa-solid fa-angles-down text-[10px] text-slate-500"></i>
-                    <span>Bottom</span>
+                  <button id="sendBackBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 transition flex items-center justify-center gap-1.5">
+                    <span>Send to Back</span>
                   </button>
                 </div>
               </div>
 
-              <!-- Duplicate & Delete -->
-              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
-                <button id="btnDuplicatePiece"
-                  class="py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition flex items-center justify-center gap-1.5">
-                  <i class="fa-regular fa-clone"></i>Duplicate
+              <!-- Duplicate & Delete Actions -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="duplicatePieceBtn" type="button" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-2xs transition">
+                  Duplicate Piece
                 </button>
-                <button id="btnDeletePiece"
-                  class="py-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-medium transition flex items-center justify-center gap-1.5">
-                  <i class="fa-regular fa-trash-can"></i>Delete
+                <button id="deletePieceBtn" type="button" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition">
+                  Delete Piece
                 </button>
               </div>
             </div>
-          </section>
-        </div>
+          </div>
 
-        <!-- =============================================================== -->
-        <!-- TAB 2: BASEPLATE SETTINGS (UP TO 4100 x 4100)                   -->
-        <!-- =============================================================== -->
-        <div id="panelBaseplate" class="hidden space-y-5">
-          <section class="space-y-2.5">
+          <!-- TAB 3: PIECE LIST / STACK ORDER -->
+          <div id="tabLayersContent" class="hidden space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Baseplate Dimensions</h2>
-              <span class="text-[11px] font-mono text-slate-500">1 – 4100</span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Pieces Stack (Top to Bottom)</h2>
+              <span class="text-[11px] text-slate-500">Click to select</span>
             </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-                <label class="text-[10px] font-mono uppercase text-slate-500 block">Width</label>
-                <input id="baseW" type="number" min="1" max="4100" value="64"
-                  class="w-full bg-transparent font-mono text-sm font-semibold text-slate-900 focus:outline-none mt-0.5" />
-              </div>
-              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-                <label class="text-[10px] font-mono uppercase text-slate-500 block">Height</label>
-                <input id="baseH" type="number" min="1" max="4100" value="64"
-                  class="w-full bg-transparent font-mono text-sm font-semibold text-slate-900 focus:outline-none mt-0.5" />
-              </div>
+            <div id="layersListContainer" class="space-y-2">
+              <!-- Populated dynamically -->
             </div>
-
-            <!-- Required Presets -->
-            <div class="space-y-1.5 pt-1">
-              <span class="text-[10px] font-mono uppercase text-slate-500 block">Quick Presets</span>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button data-base-preset="16,16" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">16×16</button>
-                <button data-base-preset="32,32" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">32×32</button>
-                <button data-base-preset="64,64" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">64×64</button>
-                <button data-base-preset="100,100" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">100×100</button>
-                <button data-base-preset="1000,1000" class="base-preset-btn py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-mono text-slate-800 transition">1000×1000</button>
-                <button data-base-preset="4100,4100" class="base-preset-btn py-1.5 px-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-mono text-blue-700 font-semibold transition">4100×4100</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Baseplate Colors -->
-          <section class="space-y-3 pt-3 border-t border-slate-200">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Baseplate Appearance</h2>
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-slate-600">Surface Color</span>
-              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-                <input id="baseBgColor" type="color" value="#ffffff" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-                <span id="baseBgHex" class="text-xs font-mono text-slate-700">#FFFFFF</span>
-              </div>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-slate-600">Grid Line Color</span>
-              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-                <input id="baseGridColor" type="color" value="#e2e8f0" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-                <span id="baseGridHex" class="text-xs font-mono text-slate-700">#E2E8F0</span>
-              </div>
-            </div>
-          </section>
-
-          <!-- Grid & Display Options -->
-          <section class="space-y-2.5 pt-3 border-t border-slate-200">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Grid & Labels</h2>
-
-            <label class="flex items-center justify-between py-1 cursor-pointer">
-              <span class="text-xs text-slate-700">Snap to Grid (Integer Units)</span>
-              <input id="optSnapGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
-            </label>
-
-            <label class="flex items-center justify-between py-1 cursor-pointer">
-              <span class="text-xs text-slate-700">Show Grid Lines</span>
-              <input id="optShowGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
-            </label>
-
-            <label class="flex items-center justify-between py-1 cursor-pointer">
-              <span class="text-xs text-slate-700">Adaptive Grid Step on Zoom Out</span>
-              <input id="optAdaptiveGrid" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
-            </label>
-
-            <label class="flex items-center justify-between py-1 cursor-pointer">
-              <span class="text-xs text-slate-700">Show Piece Dimensions (W×H)</span>
-              <input id="optShowDims" type="checkbox" checked class="w-4 h-4 rounded accent-blue-600" />
-            </label>
-          </section>
-
-          <!-- Performance Note for 4100x4100 -->
-          <section class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1.5">
-            <div class="text-[11px] font-semibold text-amber-900 flex items-center gap-1.5">
-              <i class="fa-solid fa-gauge-high text-amber-600"></i>Large Baseplate Performance Note
-            </div>
-            <p class="text-[11px] text-amber-900/80 leading-relaxed">
-              A <span class="font-mono font-semibold">4100×4100</span> grid contains <span class="font-mono font-semibold">16,810,000</span> cells. This app renders on a hardware-accelerated HTML5 Canvas with viewport culling and adaptive grid intervals (e.g., 10, 50, 100, or 500 units when zoomed out) so navigation stays smooth. Very high piece counts (thousands of overlapping pieces) may still slow redraws slightly.
-            </p>
-          </section>
-
-          <!-- Clear All -->
-          <div class="pt-2 border-t border-slate-200">
-            <button id="btnClearAllPieces"
-              class="w-full py-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-broom"></i>Clear All Pieces
-            </button>
           </div>
         </div>
+      </aside>
 
-        <!-- =============================================================== -->
-        <!-- TAB 3: PIECE LIST / OVERLAP PICKER                              -->
-        <!-- =============================================================== -->
-        <div id="panelLayers" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Piece Stack (Bottom → Top)</h2>
-            <span class="text-[11px] text-slate-500">Click to select</span>
-          </div>
-          <div id="layersList" class="space-y-1.5">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer Summary -->
-      <div class="h-9 px-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] font-mono text-slate-600 shrink-0">
-        <span id="footerBaseDims">64×64</span>
-        <span id="footerPieceStats">0 pieces</span>
-      </div>
-    </aside>
-  </div>
-
-  <!-- TOAST BANNER -->
-  <div id="toast" class="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
-    Notification
-  </div>
-
-  <!-- CONFIRMATION MODAL (replaces confirm()) -->
-  <div id="confirmModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] hidden items-center justify-center z-50 p-4">
-    <div class="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-triangle-exclamation"></i>
-        </div>
-        <div>
-          <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Clear all pieces?</h3>
-          <p id="confirmBody" class="text-xs text-slate-600 mt-1">This removes every piece from the baseplate. You can press Undo afterwards.</p>
-        </div>
-      </div>
-      <div class="flex justify-end gap-2">
-        <button id="btnConfirmCancel" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition">Cancel</button>
-        <button id="btnConfirmOk" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-medium text-white transition">Clear All</button>
-      </div>
+      <!-- Mobile Sidebar Backdrop -->
+      <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-20 lg:hidden"></div>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // CONSTANTS & PALETTE
-    // =========================================================================
-    const MAX_BASEPLATE = 4100;
-    const BASE_CELL_PX = 24; // World pixels per 1 grid unit at 100% zoom
+    /**
+     * Baseplate Layout Builder
+     * Single-file application supporting:
+     * - Main baseplate up to 4100 x 4100 units
+     * - Overlapping rectangles & squares from 1x1 up to 4100x4100 units
+     * - Grid snapping toggle (ON/OFF), grid visibility toggle, label visibility toggle
+     * - Smooth pan & zoom with viewport culling for high performance at large scales
+     * - Automatic localStorage persistence + JSON export/import + Clear All
+     */
+    (function () {
+      'use strict';
 
-    const PALETTE = [
-      { fill: '#2563eb', border: '#1d4ed8', text: '#ffffff' },
-      { fill: '#4f46e5', border: '#4338ca', text: '#ffffff' },
-      { fill: '#7c3aed', border: '#6d28d9', text: '#ffffff' },
-      { fill: '#db2777', border: '#be185d', text: '#ffffff' },
-      { fill: '#dc2626', border: '#b91c1c', text: '#ffffff' },
-      { fill: '#ea580c', border: '#c2410c', text: '#ffffff' },
-      { fill: '#eab308', border: '#ca8a04', text: '#0f172a' },
-      { fill: '#16a34a', border: '#15803d', text: '#ffffff' },
-      { fill: '#059669', border: '#047857', text: '#ffffff' },
-      { fill: '#0d9488', border: '#0f766e', text: '#ffffff' },
-      { fill: '#0891b2', border: '#0e7490', text: '#ffffff' },
-      { fill: '#0284c7', border: '#0369a1', text: '#ffffff' },
-      { fill: '#475569', border: '#334155', text: '#ffffff' },
-      { fill: '#38bdf8', border: '#0284c7', text: '#0f172a' },
-      { fill: '#facc15', border: '#eab308', text: '#0f172a' },
-      { fill: '#f472b6', border: '#db2777', text: '#0f172a' },
-    ];
+      // =========================================================================
+      // CONSTANTS & CONFIGURATION
+      // =========================================================================
+      const MAX_DIMENSION = 4100;
+      const MIN_DIMENSION = 1;
+      const STORAGE_KEY = 'baseplate_layout_builder_v1';
+      const MIN_ZOOM = 0.02;
+      const MAX_ZOOM = 80;
 
-    // =========================================================================
-    // STATE
-    // =========================================================================
-    const state = {
-      baseplate: {
-        width: 64,
-        height: 64,
-        bgColor: '#ffffff',
-        gridColor: '#e2e8f0',
-      },
-      settings: {
-        snapToGrid: true,
-        showGrid: true,
-        adaptiveGrid: true,
-        showDimensions: true,
-      },
-      newPiece: {
-        w: 12,
-        h: 8,
-        label: '',
-        fill: '#2563eb',
-        border: '#1d4ed8',
-        textColor: '#ffffff',
-        lockSquare: false,
-      },
-      tool: 'select', // 'select' | 'draw' | 'pan'
-      camera: {
-        panX: 80,
-        panY: 80,
-        zoom: 1.0, // Screen px per world unit = BASE_CELL_PX * zoom
-      },
-      pieces: [
-        {
-          id: 'p-1',
-          x: 4,
-          y: 4,
-          w: 22,
-          h: 14,
-          fill: '#0284c7',
-          border: '#0369a1',
-          textColor: '#ffffff',
-          opacity: 0.76,
-          label: 'Base Zone',
+      const PALETTE_SWATCHES = [
+        '#3b82f6', // Blue
+        '#10b981', // Emerald
+        '#f59e0b', // Amber
+        '#ef4444', // Red
+        '#8b5cf6', // Violet
+        '#06b6d4', // Cyan
+        '#ec4899', // Pink
+        '#64748b'  // Slate
+      ];
+
+      // =========================================================================
+      // APPLICATION STATE
+      // =========================================================================
+      const state = {
+        plate: {
+          width: 64,
+          height: 64,
+          color: '#ffffff'
         },
-        {
-          id: 'p-2',
-          x: 16,
-          y: 10,
-          w: 14,
-          h: 14,
-          fill: '#7c3aed',
-          border: '#6d28d9',
-          textColor: '#ffffff',
-          opacity: 0.76,
-          label: '14×14 Square',
+        pieces: [], // Ordered back-to-front (index 0 = bottom, last = top)
+        selectedId: null,
+        settings: {
+          snapToGrid: true,
+          showGrid: true,
+          showLabels: true
         },
-        {
-          id: 'p-3',
-          x: 24,
-          y: 18,
-          w: 1,
-          h: 1,
-          fill: '#eab308',
-          border: '#ca8a04',
-          textColor: '#0f172a',
-          opacity: 0.95,
-          label: '1×1',
+        view: {
+          panX: 80,
+          panY: 80,
+          zoom: 10 // pixels per 1 grid unit
         },
-      ],
-      selectedId: 'p-2',
-      hoverGrid: null, // { gx, gy }
-      overlappingHits: [], // list of piece IDs under last click
-      overlapCycleIndex: 0,
-    };
-
-    let nextPieceNum = 4;
-    let history = [];
-    let historyIdx = -1;
-    let spacePressed = false;
-
-    // Pointer drag / resize / draw / pan interaction
-    let dragCtx = null;
-
-    // =========================================================================
-    // DOM ELEMENTS
-    // =========================================================================
-    const viewportEl = document.getElementById('canvasViewport');
-    const canvasEl = document.getElementById('gridCanvas');
-    const ctx = canvasEl.getContext('2d');
-
-    const coordTextEl = document.getElementById('coordText');
-    const gridStepTextEl = document.getElementById('gridStepText');
-    const overlapCycleBadgeEl = document.getElementById('overlapCycleBadge');
-    const overlapCycleTextEl = document.getElementById('overlapCycleText');
-    const zoomResetBtn = document.getElementById('btnZoomReset');
-    const footerBaseDimsEl = document.getElementById('footerBaseDims');
-    const footerPieceStatsEl = document.getElementById('footerPieceStats');
-    const layerCountBadgeEl = document.getElementById('layerCountBadge');
-
-    // New piece inputs
-    const newWInput = document.getElementById('newW');
-    const newHInput = document.getElementById('newH');
-    const newLabelInput = document.getElementById('newLabel');
-    const newColorInput = document.getElementById('newColor');
-    const newColorHexEl = document.getElementById('newColorHex');
-    const btnLockNewSquare = document.getElementById('btnLockNewSquare');
-    const lockNewSquareIcon = document.getElementById('lockNewSquareIcon');
-
-    // Selected piece inputs
-    const noPieceSelectedEl = document.getElementById('noPieceSelected');
-    const selectedPieceEditorEl = document.getElementById('selectedPieceEditor');
-    const selPieceIdBadgeEl = document.getElementById('selPieceIdBadge');
-    const selLabelInput = document.getElementById('selLabel');
-    const selXInput = document.getElementById('selX');
-    const selYInput = document.getElementById('selY');
-    const selWInput = document.getElementById('selW');
-    const selHInput = document.getElementById('selH');
-    const selFillInput = document.getElementById('selFill');
-    const selFillHexEl = document.getElementById('selFillHex');
-    const selBorderInput = document.getElementById('selBorder');
-    const selTextColorInput = document.getElementById('selTextColor');
-    const selOpacityInput = document.getElementById('selOpacity');
-    const selOpacityValEl = document.getElementById('selOpacityVal');
-
-    // Baseplate inputs
-    const baseWInput = document.getElementById('baseW');
-    const baseHInput = document.getElementById('baseH');
-    const baseBgColorInput = document.getElementById('baseBgColor');
-    const baseBgHexEl = document.getElementById('baseBgHex');
-    const baseGridColorInput = document.getElementById('baseGridColor');
-    const baseGridHexEl = document.getElementById('baseGridHex');
-    const optSnapGridInput = document.getElementById('optSnapGrid');
-    const optShowGridInput = document.getElementById('optShowGrid');
-    const optAdaptiveGridInput = document.getElementById('optAdaptiveGrid');
-    const optShowDimsInput = document.getElementById('optShowDims');
-
-    // =========================================================================
-    // UTILITY & COORDINATE MATH
-    // =========================================================================
-    function clamp(v, min, max) {
-      return Math.max(min, Math.min(max, v));
-    }
-
-    function snap(val) {
-      if (!state.settings.snapToGrid) return Math.round(val * 100) / 100;
-      return Math.round(val);
-    }
-
-    function getUnitScreenPx() {
-      return BASE_CELL_PX * state.camera.zoom;
-    }
-
-    // Screen (CSS pixels relative to canvas) -> World Grid Units
-    function screenToGrid(sx, sy) {
-      const u = getUnitScreenPx();
-      const gx = (sx - state.camera.panX) / u;
-      const gy = (sy - state.camera.panY) / u;
-      return { gx, gy };
-    }
-
-    // World Grid Units -> Screen CSS pixels
-    function gridToScreen(gx, gy) {
-      const u = getUnitScreenPx();
-      return {
-        sx: state.camera.panX + gx * u,
-        sy: state.camera.panY + gy * u,
+        ui: {
+          activeTab: 'create', // 'create' | 'inspector' | 'layers'
+          newPieceShape: 'rect', // 'rect' | 'square'
+          toastTimer: null,
+          saveIndicatorTimer: null
+        },
+        interaction: {
+          mode: 'none', // 'none' | 'pan' | 'move' | 'resize'
+          startClientX: 0,
+          startClientY: 0,
+          startPanX: 0,
+          startPanY: 0,
+          startPieceX: 0,
+          startPieceY: 0,
+          startPieceW: 0,
+          startPieceH: 0,
+          pointerGridX: null,
+          pointerGridY: null
+        }
       };
-    }
 
-    function getSelectedPiece() {
-      return state.pieces.find((p) => p.id === state.selectedId) || null;
-    }
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const dom = {
+        canvasContainer: document.getElementById('canvasContainer'),
+        canvas: document.getElementById('viewportCanvas'),
+        saveBadgeText: document.getElementById('saveBadgeText'),
+        toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+        sidebarPanel: document.getElementById('sidebarPanel'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
 
-    function getContrastingTextColor(hex) {
-      try {
-        const clean = hex.replace('#', '');
-        if (clean.length !== 6) return '#ffffff';
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        importJsonInput: document.getElementById('importJsonInput'),
+        clearAllBtn: document.getElementById('clearAllBtn'),
+        confirmClearBar: document.getElementById('confirmClearBar'),
+        confirmClearYes: document.getElementById('confirmClearYes'),
+        confirmClearNo: document.getElementById('confirmClearNo'),
+
+        snapToggleBtn: document.getElementById('snapToggleBtn'),
+        snapToggleLabel: document.getElementById('snapToggleLabel'),
+        gridToggleBtn: document.getElementById('gridToggleBtn'),
+        gridToggleLabel: document.getElementById('gridToggleLabel'),
+        labelsToggleBtn: document.getElementById('labelsToggleBtn'),
+        labelsToggleLabel: document.getElementById('labelsToggleLabel'),
+
+        zoomOutBtn: document.getElementById('zoomOutBtn'),
+        zoomResetBtn: document.getElementById('zoomResetBtn'),
+        zoomInBtn: document.getElementById('zoomInBtn'),
+        fitBaseplateBtn: document.getElementById('fitBaseplateBtn'),
+        zoomPercentText: document.getElementById('zoomPercentText'),
+
+        telemetryPlate: document.getElementById('telemetryPlate'),
+        telemetryCount: document.getElementById('telemetryCount'),
+        telemetryCursor: document.getElementById('telemetryCursor'),
+
+        statusToast: document.getElementById('statusToast'),
+        statusToastText: document.getElementById('statusToastText'),
+
+        tabCreateBtn: document.getElementById('tabCreateBtn'),
+        tabInspectorBtn: document.getElementById('tabInspectorBtn'),
+        tabLayersBtn: document.getElementById('tabLayersBtn'),
+        selectedBadgeDot: document.getElementById('selectedBadgeDot'),
+        layerCountPill: document.getElementById('layerCountPill'),
+
+        tabCreateContent: document.getElementById('tabCreateContent'),
+        tabInspectorContent: document.getElementById('tabInspectorContent'),
+        tabLayersContent: document.getElementById('tabLayersContent'),
+
+        shapeRectBtn: document.getElementById('shapeRectBtn'),
+        shapeSquareBtn: document.getElementById('shapeSquareBtn'),
+        newPieceLabel: document.getElementById('newPieceLabel'),
+        newPieceW: document.getElementById('newPieceW'),
+        newPieceH: document.getElementById('newPieceH'),
+        newPieceX: document.getElementById('newPieceX'),
+        newPieceY: document.getElementById('newPieceY'),
+        newPieceColor: document.getElementById('newPieceColor'),
+        newPieceColorHex: document.getElementById('newPieceColorHex'),
+        newColorSwatches: document.getElementById('newColorSwatches'),
+        addPieceBtn: document.getElementById('addPieceBtn'),
+
+        plateWidthInput: document.getElementById('plateWidthInput'),
+        plateHeightInput: document.getElementById('plateHeightInput'),
+        plateColorInput: document.getElementById('plateColorInput'),
+        plateColorHex: document.getElementById('plateColorHex'),
+
+        noSelectionState: document.getElementById('noSelectionState'),
+        selectionEditor: document.getElementById('selectionEditor'),
+        selectedIdBadge: document.getElementById('selectedIdBadge'),
+        editPieceLabel: document.getElementById('editPieceLabel'),
+        editPieceX: document.getElementById('editPieceX'),
+        editPieceY: document.getElementById('editPieceY'),
+        editPieceW: document.getElementById('editPieceW'),
+        editPieceH: document.getElementById('editPieceH'),
+        makeSquareBtn: document.getElementById('makeSquareBtn'),
+        editPieceColor: document.getElementById('editPieceColor'),
+        editPieceColorHex: document.getElementById('editPieceColorHex'),
+        editColorSwatches: document.getElementById('editColorSwatches'),
+        bringFrontBtn: document.getElementById('bringFrontBtn'),
+        sendBackBtn: document.getElementById('sendBackBtn'),
+        duplicatePieceBtn: document.getElementById('duplicatePieceBtn'),
+        deletePieceBtn: document.getElementById('deletePieceBtn'),
+
+        layersListContainer: document.getElementById('layersListContainer')
+      };
+
+      const ctx = dom.canvas.getContext('2d');
+
+      // =========================================================================
+      // UTILITY & VALIDATION FUNCTIONS
+      // =========================================================================
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function sanitizeDimension(val, fallback = 1) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        return clamp(Math.round(num), MIN_DIMENSION, MAX_DIMENSION);
+      }
+
+      function sanitizeCoord(val, fallback = 0) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        return clamp(Math.round(num), -MAX_DIMENSION, MAX_DIMENSION * 2);
+      }
+
+      function sanitizeHexColor(hex, fallback = '#3b82f6') {
+        if (typeof hex !== 'string') return fallback;
+        const trimmed = hex.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+          return trimmed.toLowerCase();
+        }
+        return fallback;
+      }
+
+      function generateId() {
+        return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function showToast(message, duration = 2400) {
+        if (!dom.statusToast || !dom.statusToastText) return;
+        dom.statusToastText.textContent = message;
+        dom.statusToast.classList.remove('hidden');
+        clearTimeout(state.ui.toastTimer);
+        state.ui.toastTimer = setTimeout(() => {
+          dom.statusToast.classList.add('hidden');
+        }, duration);
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = sanitizeHexColor(hex, '#3b82f6').slice(1);
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function getContrastingTextColor(hex) {
+        const clean = sanitizeHexColor(hex, '#3b82f6').slice(1);
         const r = parseInt(clean.slice(0, 2), 16) / 255;
         const g = parseInt(clean.slice(2, 4), 16) / 255;
         const b = parseInt(clean.slice(4, 6), 16) / 255;
+        // Relative luminance approximation
         const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        return lum > 0.55 ? '#0f172a' : '#ffffff';
-      } catch (_) {
-        return '#ffffff';
-      }
-    }
-
-    function lightenHex(hex, amt = 45) {
-      try {
-        const clean = hex.replace('#', '');
-        if (clean.length !== 6) return '#93c5fd';
-        const r = clamp(parseInt(clean.slice(0, 2), 16) + amt, 0, 255);
-        const g = clamp(parseInt(clean.slice(2, 4), 16) + amt, 0, 255);
-        const b = clamp(parseInt(clean.slice(4, 6), 16) + amt, 0, 255);
-        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-      } catch (_) {
-        return '#93c5fd';
-      }
-    }
-
-    function darkenHex(hex, amt = 28) {
-      try {
-        const clean = hex.replace('#', '');
-        if (clean.length !== 6) return '#1d4ed8';
-        const r = clamp(parseInt(clean.slice(0, 2), 16) - amt, 0, 255);
-        const g = clamp(parseInt(clean.slice(2, 4), 16) - amt, 0, 255);
-        const b = clamp(parseInt(clean.slice(4, 6), 16) - amt, 0, 255);
-        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-      } catch (_) {
-        return '#1d4ed8';
-      }
-    }
-
-    function renderCanvas() {
-      const rect = viewportEl.getBoundingClientRect();
-      const viewW = rect.width;
-      const viewH = rect.height;
-      const u = getUnitScreenPx();
-
-      // Clear outer bright studio backdrop
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(0, 0, viewW, viewH);
-
-      // Subtle light studio dot backdrop outside baseplate
-      const dotSpacing = 24;
-      ctx.fillStyle = '#cbd5e1';
-      const offsetX = ((state.camera.panX % dotSpacing) + dotSpacing) % dotSpacing;
-      const offsetY = ((state.camera.panY % dotSpacing) + dotSpacing) % dotSpacing;
-      for (let x = offsetX; x < viewW; x += dotSpacing) {
-        for (let y = offsetY; y < viewH; y += dotSpacing) {
-          ctx.fillRect(x, y, 1.5, 1.5);
-        }
+        return lum > 0.56 ? '#0f172a' : '#ffffff';
       }
 
-      const bpLeft = state.camera.panX;
-      const bpTop = state.camera.panY;
-      const bpWidthPx = state.baseplate.width * u;
-      const bpHeightPx = state.baseplate.height * u;
+      function getSelectedPiece() {
+        if (!state.selectedId) return null;
+        return state.pieces.find((p) => p.id === state.selectedId) || null;
+      }
 
-      // Soft drop shadow behind baseplate on light surface
-      ctx.save();
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 8;
-      ctx.fillStyle = state.baseplate.bgColor;
-      ctx.fillRect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
-      ctx.restore();
-
-      // Clip to baseplate interior for crisp grid & pieces
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
-      ctx.clip();
-
-      // Visible world unit bounds (viewport culling for 4100x4100 performance!)
-      const minVisX = clamp(Math.floor((0 - bpLeft) / u) - 1, 0, state.baseplate.width);
-      const maxVisX = clamp(Math.ceil((viewW - bpLeft) / u) + 1, 0, state.baseplate.width);
-      const minVisY = clamp(Math.floor((0 - bpTop) / u) - 1, 0, state.baseplate.height);
-      const maxVisY = clamp(Math.ceil((viewH - bpTop) / u) + 1, 0, state.baseplate.height);
-
-      const gridStep = computeGridStep();
-      gridStepTextEl.textContent = gridStep.toLocaleString();
-
-      // Draw Grid Lines
-      if (state.settings.showGrid && u * gridStep >= 4) {
-        const startX = Math.floor(minVisX / gridStep) * gridStep;
-        const startY = Math.floor(minVisY / gridStep) * gridStep;
-        const majorEvery = gridStep === 1 ? 10 : gridStep * 5;
-
-        // Minor lines
-        ctx.strokeStyle = state.baseplate.gridColor;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let gx = startX; gx <= maxVisX; gx += gridStep) {
-          if (gx % majorEvery === 0) continue;
-          const sx = Math.round(bpLeft + gx * u) + 0.5;
-          ctx.moveTo(sx, Math.max(0, bpTop + minVisY * u));
-          ctx.lineTo(sx, Math.min(viewH, bpTop + maxVisY * u));
-        }
-        for (let gy = startY; gy <= maxVisY; gy += gridStep) {
-          if (gy % majorEvery === 0) continue;
-          const sy = Math.round(bpTop + gy * u) + 0.5;
-          ctx.moveTo(Math.max(0, bpLeft + minVisX * u), sy);
-          ctx.lineTo(Math.min(viewW, bpLeft + maxVisX * u), sy);
-        }
-        ctx.stroke();
-
-        // Major lines (slightly darker for clear hierarchy on light baseplate)
-        ctx.strokeStyle = darkenHex(state.baseplate.gridColor, 26);
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        const majorStartX = Math.floor(minVisX / majorEvery) * majorEvery;
-        const majorStartY = Math.floor(minVisY / majorEvery) * majorEvery;
-        for (let gx = majorStartX; gx <= maxVisX; gx += majorEvery) {
-          const sx = Math.round(bpLeft + gx * u) + 0.5;
-          ctx.moveTo(sx, Math.max(0, bpTop + minVisY * u));
-          ctx.lineTo(sx, Math.min(viewH, bpTop + maxVisY * u));
-        }
-        for (let gy = majorStartY; gy <= maxVisY; gy += majorEvery) {
-          const sy = Math.round(bpTop + gy * u) + 0.5;
-          ctx.moveTo(Math.max(0, bpLeft + minVisX * u), sy);
-          ctx.lineTo(Math.min(viewW, bpLeft + maxVisX * u), sy);
-        }
-        ctx.stroke();
-
-        // Axis coordinate ticks along top/left when zoomed enough
-        if (u * gridStep >= 36) {
-          ctx.fillStyle = '#475569';
-          ctx.font = '10px "JetBrains Mono", monospace';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          for (let gx = majorStartX; gx <= maxVisX; gx += majorEvery) {
-            const sx = bpLeft + gx * u + 3;
-            const sy = Math.max(bpTop + 3, 4);
-            if (sx > 0 && sx < viewW - 24) {
-              ctx.fillText(`${gx}`, sx, sy);
+      // =========================================================================
+      // PERSISTENCE (LOCALSTORAGE + JSON EXPORT/IMPORT)
+      // =========================================================================
+      function saveToLocalStorage() {
+        try {
+          const payload = {
+            version: 1,
+            plate: state.plate,
+            pieces: state.pieces,
+            settings: state.settings,
+            view: state.view
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          if (dom.saveBadgeText) {
+            dom.saveBadgeText.textContent = 'Saved';
+          }
+          clearTimeout(state.ui.saveIndicatorTimer);
+          state.ui.saveIndicatorTimer = setTimeout(() => {
+            if (dom.saveBadgeText) {
+              dom.saveBadgeText.textContent = 'Saved';
             }
+          }, 1200);
+        } catch (err) {
+          console.error('Failed to save layout to localStorage:', err);
+          if (dom.saveBadgeText) {
+            dom.saveBadgeText.textContent = 'Storage Full';
           }
         }
       }
 
-      // Hover cell highlight
-      if (state.hoverGrid && state.hoverGrid.gx >= 0 && state.hoverGrid.gx < state.baseplate.width &&
-          state.hoverGrid.gy >= 0 && state.hoverGrid.gy < state.baseplate.height) {
-        const hx = bpLeft + state.hoverGrid.gx * u;
-        const hy = bpTop + state.hoverGrid.gy * u;
-        if (state.tool === 'draw') {
-          const pw = clamp(state.newPiece.w, 1, state.baseplate.width - state.hoverGrid.gx);
-          const ph = clamp(state.newPiece.h, 1, state.baseplate.height - state.hoverGrid.gy);
-          ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
-          ctx.fillRect(hx, hy, pw * u, ph * u);
-          ctx.strokeStyle = '#2563eb';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(hx, hy, pw * u, ph * u);
-        } else if (u >= 6) {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
-          ctx.fillRect(hx, hy, u, u);
+      function loadFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            // Seed with a helpful starter layout on first visit
+            state.pieces = [
+              {
+                id: generateId(),
+                label: 'Base Zone',
+                x: 6,
+                y: 6,
+                w: 24,
+                h: 16,
+                color: '#3b82f6'
+              },
+              {
+                id: generateId(),
+                label: 'Overlap Core',
+                x: 18,
+                y: 12,
+                w: 14,
+                h: 14,
+                color: '#10b981'
+              }
+            ];
+            state.selectedId = state.pieces[1].id;
+            saveToLocalStorage();
+            return;
+          }
+
+          const parsed = JSON.parse(raw);
+          applyImportedData(parsed, false);
+        } catch (err) {
+          console.error('Error reading from localStorage:', err);
+          showToast('Could not read saved data; starting fresh.');
         }
       }
 
-      // Draw all pieces in stack order (index 0 = bottom, last = top)
-      for (let i = 0; i < state.pieces.length; i++) {
-        const p = state.pieces[i];
-        const px = bpLeft + p.x * u;
-        const py = bpTop + p.y * u;
-        const pw = p.w * u;
-        const ph = p.h * u;
+      function applyImportedData(data, showNotification = true) {
+        if (!data || typeof data !== 'object') {
+          throw new Error('Invalid layout format.');
+        }
 
-        // Skip pieces completely outside viewport
-        if (px + pw < 0 || py + ph < 0 || px > viewW || py > viewH) continue;
+        if (data.plate && typeof data.plate === 'object') {
+          state.plate.width = sanitizeDimension(data.plate.width, 64);
+          state.plate.height = sanitizeDimension(data.plate.height, 64);
+          state.plate.color = sanitizeHexColor(data.plate.color, '#ffffff');
+        }
 
-        const isSelected = p.id === state.selectedId;
+        if (Array.isArray(data.pieces)) {
+          state.pieces = data.pieces.map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id.trim() ? item.id : generateId() + '_' + idx,
+            label: typeof item.label === 'string' ? item.label.slice(0, 80) : `Piece ${idx + 1}`,
+            x: sanitizeCoord(item.x, 0),
+            y: sanitizeCoord(item.y, 0),
+            w: sanitizeDimension(item.w, 4),
+            h: sanitizeDimension(item.h, 4),
+            color: sanitizeHexColor(item.color, PALETTE_SWATCHES[idx % PALETTE_SWATCHES.length])
+          }));
+        } else {
+          state.pieces = [];
+        }
 
+        if (data.settings && typeof data.settings === 'object') {
+          state.settings.snapToGrid = data.settings.snapToGrid !== false;
+          state.settings.showGrid = data.settings.showGrid !== false;
+          state.settings.showLabels = data.settings.showLabels !== false;
+        }
+
+        if (data.view && typeof data.view === 'object') {
+          const z = Number(data.view.zoom);
+          const px = Number(data.view.panX);
+          const py = Number(data.view.panY);
+          if (Number.isFinite(z)) state.view.zoom = clamp(z, MIN_ZOOM, MAX_ZOOM);
+          if (Number.isFinite(px)) state.view.panX = px;
+          if (Number.isFinite(py)) state.view.panY = py;
+        }
+
+        state.selectedId = state.pieces.length > 0 ? state.pieces[state.pieces.length - 1].id : null;
+        syncAllControlsFromState();
+        saveToLocalStorage();
+        requestRender();
+
+        if (showNotification) {
+          showToast(`Imported ${state.pieces.length} piece(s).`);
+        }
+      }
+
+      function exportLayoutAsJson() {
+        try {
+          const exportObj = {
+            app: 'Baseplate Layout Builder',
+            exportedAt: new Date().toISOString(),
+            plate: state.plate,
+            pieces: state.pieces,
+            settings: state.settings
+          };
+          const jsonStr = JSON.stringify(exportObj, null, 2);
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `baseplate-${state.plate.width}x${state.plate.height}.json`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('Layout exported as JSON.');
+        } catch (err) {
+          console.error('Export error:', err);
+          showToast('Failed to export JSON.');
+        }
+      }
+
+      // =========================================================================
+      // PIECE OPERATIONS
+      // =========================================================================
+      function addPieceFromForm() {
+        const labelRaw = dom.newPieceLabel.value.trim();
+        let w = sanitizeDimension(dom.newPieceW.value, 8);
+        let h = sanitizeDimension(dom.newPieceH.value, 8);
+        if (state.ui.newPieceShape === 'square') {
+          h = w;
+        }
+
+        let x = sanitizeCoord(dom.newPieceX.value, 0);
+        let y = sanitizeCoord(dom.newPieceY.value, 0);
+        if (state.settings.snapToGrid) {
+          x = Math.round(x);
+          y = Math.round(y);
+        }
+
+        const color = sanitizeHexColor(dom.newPieceColor.value, '#3b82f6');
+        const nextIndex = state.pieces.length + 1;
+        const label = labelRaw || `Piece ${nextIndex}`;
+
+        const newPiece = {
+          id: generateId(),
+          label,
+          x,
+          y,
+          w,
+          h,
+          color
+        };
+
+        state.pieces.push(newPiece);
+        state.selectedId = newPiece.id;
+
+        // Slightly offset next default X/Y for convenience when adding multiple pieces
+        const nextX = clamp(x + 2, -MAX_DIMENSION, state.plate.width);
+        const nextY = clamp(y + 2, -MAX_DIMENSION, state.plate.height);
+        dom.newPieceX.value = nextX;
+        dom.newPieceY.value = nextY;
+        dom.newPieceLabel.value = '';
+
+        syncAllControlsFromState();
+        saveToLocalStorage();
+        requestRender();
+        showToast(`Added "${label}" (${w}×${h}).`);
+      }
+
+      function selectPiece(id, switchToInspector = false) {
+        state.selectedId = id || null;
+        if (switchToInspector && id) {
+          setActiveTab('inspector');
+        }
+        syncInspectorFromSelected();
+        syncLayersList();
+        requestRender();
+      }
+
+      function deletePiece(id) {
+        if (!id) return;
+        const idx = state.pieces.findIndex((p) => p.id === id);
+        if (idx === -1) return;
+        const removed = state.pieces[idx];
+        state.pieces.splice(idx, 1);
+
+        if (state.selectedId === id) {
+          state.selectedId = state.pieces.length > 0 ? state.pieces[state.pieces.length - 1].id : null;
+        }
+
+        syncAllControlsFromState();
+        saveToLocalStorage();
+        requestRender();
+        showToast(`Deleted "${removed.label}".`);
+      }
+
+      function duplicatePiece(id) {
+        const piece = state.pieces.find((p) => p.id === id);
+        if (!piece) return;
+
+        const copy = {
+          id: generateId(),
+          label: `${piece.label} Copy`.slice(0, 80),
+          x: piece.x + (state.settings.snapToGrid ? 2 : 1),
+          y: piece.y + (state.settings.snapToGrid ? 2 : 1),
+          w: piece.w,
+          h: piece.h,
+          color: piece.color
+        };
+
+        state.pieces.push(copy);
+        state.selectedId = copy.id;
+        syncAllControlsFromState();
+        saveToLocalStorage();
+        requestRender();
+        showToast(`Duplicated "${piece.label}".`);
+      }
+
+      function bringPieceToFront(id) {
+        const idx = state.pieces.findIndex((p) => p.id === id);
+        if (idx === -1 || idx === state.pieces.length - 1) return;
+        const [piece] = state.pieces.splice(idx, 1);
+        state.pieces.push(piece);
+        syncLayersList();
+        saveToLocalStorage();
+        requestRender();
+        showToast(`Brought "${piece.label}" to front.`);
+      }
+
+      function sendPieceToBack(id) {
+        const idx = state.pieces.findIndex((p) => p.id === id);
+        if (idx === -1 || idx === 0) return;
+        const [piece] = state.pieces.splice(idx, 1);
+        state.pieces.unshift(piece);
+        syncLayersList();
+        saveToLocalStorage();
+        requestRender();
+        showToast(`Sent "${piece.label}" to back.`);
+      }
+
+      // =========================================================================
+      // COORDINATE TRANSFORMS & HIT TESTING
+      // =========================================================================
+      function screenToWorld(clientX, clientY) {
+        const rect = dom.canvas.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+        return {
+          gx: (sx - state.view.panX) / state.view.zoom,
+          gy: (sy - state.view.panY) / state.view.zoom
+        };
+      }
+
+      function worldToScreen(gx, gy) {
+        return {
+          sx: state.view.panX + gx * state.view.zoom,
+          sy: state.view.panY + gy * state.view.zoom
+        };
+      }
+
+      function getHandleSizeScreen() {
+        return 10;
+      }
+
+      /**
+       * Checks if pointer is over the bottom-right resize handle of the currently selected piece.
+       */
+      function hitTestSelectedResizeHandle(clientX, clientY) {
+        const sel = getSelectedPiece();
+        if (!sel) return false;
+
+        const rect = dom.canvas.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+
+        const bottomRight = worldToScreen(sel.x + sel.w, sel.y + sel.h);
+        const handleRadius = Math.max(8, getHandleSizeScreen());
+        const dx = sx - bottomRight.sx;
+        const dy = sy - bottomRight.sy;
+        return Math.hypot(dx, dy) <= handleRadius;
+      }
+
+      /**
+       * Returns the topmost piece under (clientX, clientY), or null if none.
+       */
+      function hitTestPiece(clientX, clientY) {
+        const { gx, gy } = screenToWorld(clientX, clientY);
+        for (let i = state.pieces.length - 1; i >= 0; i--) {
+          const p = state.pieces[i];
+          if (gx >= p.x && gx <= p.x + p.w && gy >= p.y && gy <= p.y + p.h) {
+            return p;
+          }
+        }
+        return null;
+      }
+
+      // =========================================================================
+      // VIEWPORT ZOOM & PAN
+      // =========================================================================
+      function setZoomAroundPoint(newZoom, clientX, clientY) {
+        const clampedZoom = clamp(newZoom, MIN_ZOOM, MAX_ZOOM);
+        const rect = dom.canvas.getBoundingClientRect();
+        const pivotX = clientX != null ? clientX - rect.left : rect.width / 2;
+        const pivotY = clientY != null ? clientY - rect.top : rect.height / 2;
+
+        const worldXBefore = (pivotX - state.view.panX) / state.view.zoom;
+        const worldYBefore = (pivotY - state.view.panY) / state.view.zoom;
+
+        state.view.zoom = clampedZoom;
+        state.view.panX = pivotX - worldXBefore * state.view.zoom;
+        state.view.panY = pivotY - worldYBefore * state.view.zoom;
+
+        updateZoomBadge();
+        saveToLocalStorage();
+        requestRender();
+      }
+
+      function fitBaseplateToView() {
+        const rect = dom.canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        const padding = 48;
+        const availW = Math.max(40, rect.width - padding * 2);
+        const availH = Math.max(40, rect.height - padding * 2);
+
+        const fitZoom = clamp(
+          Math.min(availW / state.plate.width, availH / state.plate.height),
+          MIN_ZOOM,
+          MAX_ZOOM
+        );
+
+        state.view.zoom = fitZoom;
+        state.view.panX = (rect.width - state.plate.width * fitZoom) / 2;
+        state.view.panY = (rect.height - state.plate.height * fitZoom) / 2;
+
+        updateZoomBadge();
+        saveToLocalStorage();
+        requestRender();
+      }
+
+      function updateZoomBadge() {
+        if (!dom.zoomPercentText) return;
+        const pct = Math.round(state.view.zoom * 100);
+        dom.zoomPercentText.textContent = `${pct}%`;
+      }
+
+      // =========================================================================
+      // HIGH-PERFORMANCE 2D CANVAS RENDERER
+      // =========================================================================
+      let renderScheduled = false;
+
+      function requestRender() {
+        if (renderScheduled) return;
+        renderScheduled = true;
+        requestAnimationFrame(() => {
+          renderScheduled = false;
+          renderScene();
+        });
+      }
+
+      function resizeCanvasToContainer() {
+        const rect = dom.canvasContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const widthPx = Math.max(1, Math.floor(rect.width * dpr));
+        const heightPx = Math.max(1, Math.floor(rect.height * dpr));
+
+        if (dom.canvas.width !== widthPx || dom.canvas.height !== heightPx) {
+          dom.canvas.width = widthPx;
+          dom.canvas.height = heightPx;
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        requestRender();
+      }
+
+      function renderScene() {
+        const rect = dom.canvasContainer.getBoundingClientRect();
+        const viewW = rect.width;
+        const viewH = rect.height;
+        if (viewW <= 0 || viewH <= 0) return;
+
+        // 1. Clear outer background
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const zoom = state.view.zoom;
+        const panX = state.view.panX;
+        const panY = state.view.panY;
+
+        const plateScreenX = panX;
+        const plateScreenY = panY;
+        const plateScreenW = state.plate.width * zoom;
+        const plateScreenH = state.plate.height * zoom;
+
+        // 2. Draw subtle drop shadow behind baseplate
         ctx.save();
-        ctx.globalAlpha = clamp(p.opacity, 0.05, 1);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 6;
+        ctx.fillStyle = state.plate.color;
+        ctx.fillRect(plateScreenX, plateScreenY, plateScreenW, plateScreenH);
+        ctx.restore();
 
-        // Fill
-        ctx.fillStyle = p.fill;
-        ctx.fillRect(px, py, pw, ph);
+        // Clip inside baseplate bounds for grid and pieces, then draw border
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(
+          Math.max(0, plateScreenX),
+          Math.max(0, plateScreenY),
+          Math.min(viewW, plateScreenX + plateScreenW) - Math.max(0, plateScreenX),
+          Math.min(viewH, plateScreenY + plateScreenH) - Math.max(0, plateScreenY)
+        );
+        ctx.clip();
 
-        // Border
-        ctx.strokeStyle = isSelected ? '#0f172a' : p.border;
-        ctx.lineWidth = isSelected ? 2.5 : 1.5;
-        ctx.strokeRect(px, py, pw, ph);
+        // Baseplate fill
+        ctx.fillStyle = state.plate.color;
+        ctx.fillRect(plateScreenX, plateScreenY, plateScreenW, plateScreenH);
 
-        // Label & dimensions (only draw text if piece has enough pixel space to be legible)
-        const hasLabel = Boolean(p.label && p.label.trim().length > 0);
-        const showDims = state.settings.showDimensions;
+        // 3. Draw adaptive grid lines (only visible portion + adaptive step for large plates)
+        if (state.settings.showGrid) {
+          drawGrid(viewW, viewH, zoom, panX, panY);
+        }
 
-        if ((hasLabel || showDims) && pw >= 22 && ph >= 14) {
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = p.textColor || '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
+        // 4. Draw pieces back-to-front with viewport culling
+        const visMinGx = Math.floor(-panX / zoom) - 2;
+        const visMaxGx = Math.ceil((viewW - panX) / zoom) + 2;
+        const visMinGy = Math.floor(-panY / zoom) - 2;
+        const visMaxGy = Math.ceil((viewH - panY) / zoom) + 2;
 
-          const cx = px + pw / 2;
-          const cy = py + ph / 2;
-          const baseFont = clamp(Math.min(pw * 0.22, ph * 0.35, 16), 10, 18);
+        for (let i = 0; i < state.pieces.length; i++) {
+          const piece = state.pieces[i];
+
+          // Cull pieces completely outside current screen view
+          if (
+            piece.x + piece.w < visMinGx ||
+            piece.x > visMaxGx ||
+            piece.y + piece.h < visMinGy ||
+            piece.y > visMaxGy
+          ) {
+            continue;
+          }
+
+          const sx = panX + piece.x * zoom;
+          const sy = panY + piece.y * zoom;
+          const sw = piece.w * zoom;
+          const sh = piece.h * zoom;
+
+          const isSelected = piece.id === state.selectedId;
+
+          // Semi-transparent fill so overlapping pieces clearly show intersections
+          ctx.fillStyle = hexToRgba(piece.color, isSelected ? 0.86 : 0.76);
+          ctx.fillRect(sx, sy, sw, sh);
+
+          // Crisp border around piece
+          ctx.lineWidth = isSelected ? 2.5 : 1.25;
+          ctx.strokeStyle = isSelected ? '#1d4ed8' : getContrastingBorder(piece.color);
+          ctx.strokeRect(sx, sy, sw, sh);
+
+          // Optional piece label & dimensions
+          if (state.settings.showLabels && sw >= 26 && sh >= 18) {
+            drawPieceLabel(piece, sx, sy, sw, sh);
+          }
+        }
+
+        ctx.restore();
+
+        // 5. Draw crisp outer border around the main baseplate
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(plateScreenX, plateScreenY, plateScreenW, plateScreenH);
+
+        // 6. Draw selection highlight & bottom-right resize handle on top of everything
+        const selected = getSelectedPiece();
+        if (selected) {
+          const sx = panX + selected.x * zoom;
+          const sy = panY + selected.y * zoom;
+          const sw = selected.w * zoom;
+          const sh = selected.h * zoom;
 
           ctx.save();
-          ctx.beginPath();
-          ctx.rect(px + 2, py + 2, Math.max(0, pw - 4), Math.max(0, ph - 4));
-          ctx.clip();
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 3]);
+          ctx.strokeRect(sx - 1, sy - 1, sw + 2, sh + 2);
+          ctx.setLineDash([]);
 
-          if (hasLabel && showDims && ph >= 28) {
-            ctx.font = `600 ${baseFont}px Inter, sans-serif`;
-            ctx.fillText(p.label, cx, cy - baseFont * 0.55);
-            ctx.font = `500 ${Math.max(9, baseFont - 2)}px "JetBrains Mono", monospace`;
-            ctx.fillText(`${p.w}×${p.h}`, cx, cy + baseFont * 0.65);
-          } else if (hasLabel) {
-            ctx.font = `600 ${baseFont}px Inter, sans-serif`;
-            ctx.fillText(p.label, cx, cy);
-          } else if (showDims) {
-            ctx.font = `500 ${Math.max(9, baseFont - 2)}px "JetBrains Mono", monospace`;
-            ctx.fillText(`${p.w}×${p.h}`, cx, cy);
-          }
-
+          // Resize handle at bottom-right corner
+          const handleSize = 10;
+          const hx = sx + sw - handleSize / 2;
+          const hy = sy + sh - handleSize / 2;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 2;
+          ctx.fillRect(hx, hy, handleSize, handleSize);
+          ctx.strokeRect(hx, hy, handleSize, handleSize);
           ctx.restore();
         }
-
-        ctx.restore();
       }
 
-      // Draw-to-create rubber-band preview rectangle
-      if (dragCtx && dragCtx.mode === 'draw') {
-        const rx = Math.min(dragCtx.startGx, dragCtx.currGx);
-        const ry = Math.min(dragCtx.startGy, dragCtx.currGy);
-        const rw = Math.max(1, Math.abs(dragCtx.currGx - dragCtx.startGx) + (state.settings.snapToGrid ? 1 : 0));
-        const rh = Math.max(1, Math.abs(dragCtx.currGy - dragCtx.startGy) + (state.settings.snapToGrid ? 1 : 0));
+      function getContrastingBorder(hex) {
+        const clean = sanitizeHexColor(hex, '#3b82f6').slice(1);
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        const dr = Math.max(0, Math.floor(r * 0.68));
+        const dg = Math.max(0, Math.floor(g * 0.68));
+        const db = Math.max(0, Math.floor(b * 0.68));
+        return `rgb(${dr}, ${dg}, ${db})`;
+      }
 
-        const sx = bpLeft + rx * u;
-        const sy = bpTop + ry * u;
-        const sw = rw * u;
-        const sh = rh * u;
+      function drawGrid(viewW, viewH, zoom, panX, panY) {
+        // Choose grid step size so lines never become a solid wall when zoomed far out
+        let step = 1;
+        const minPixelGap = 10;
+        while (step * zoom < minPixelGap) {
+          if (step === 1) step = 5;
+          else if (step === 5) step = 10;
+          else if (step === 10) step = 50;
+          else if (step === 50) step = 100;
+          else step *= 2;
+        }
+
+        const startGx = Math.max(0, Math.floor((-panX / zoom) / step) * step);
+        const endGx = Math.min(state.plate.width, Math.ceil(((viewW - panX) / zoom) / step) * step);
+        const startGy = Math.max(0, Math.floor((-panY / zoom) / step) * step);
+        const endGy = Math.min(state.plate.height, Math.ceil(((viewH - panY) / zoom) / step) * step);
 
         ctx.save();
-        ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
-        ctx.fillRect(sx, sy, sw, sh);
-        ctx.strokeStyle = '#2563eb';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]);
-        ctx.strokeRect(sx, sy, sw, sh);
-        ctx.setLineDash([]);
+        ctx.beginPath();
 
-        if (sw >= 36 && sh >= 18) {
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '600 12px "JetBrains Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(`${Math.round(rw)}×${Math.round(rh)}`, sx + sw / 2, sy + sh / 2);
+        for (let gx = startGx; gx <= endGx; gx += step) {
+          const sx = Math.round(panX + gx * zoom) + 0.5;
+          ctx.moveTo(sx, Math.max(panY, 0));
+          ctx.lineTo(sx, Math.min(panY + state.plate.height * zoom, viewH));
         }
+
+        for (let gy = startGy; gy <= endGy; gy += step) {
+          const sy = Math.round(panY + gy * zoom) + 0.5;
+          ctx.moveTo(Math.max(panX, 0), sy);
+          ctx.lineTo(Math.min(panX + state.plate.width * zoom, viewW), sy);
+        }
+
+        ctx.strokeStyle = step > 1 ? 'rgba(148, 163, 184, 0.34)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.restore();
       }
 
-      ctx.restore(); // End baseplate clip
-
-      // Baseplate outer boundary
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(bpLeft, bpTop, bpWidthPx, bpHeightPx);
-
-      // Selection outline & resize handles (drawn outside clip if needed so handles stay clear)
-      const sel = getSelectedPiece();
-      if (sel) {
-        const sx = bpLeft + sel.x * u;
-        const sy = bpTop + sel.y * u;
-        const sw = sel.w * u;
-        const sh = sel.h * u;
-
+      function drawPieceLabel(piece, sx, sy, sw, sh) {
         ctx.save();
-        ctx.strokeStyle = '#1d4ed8';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.beginPath();
+        ctx.rect(sx + 2, sy + 2, Math.max(0, sw - 4), Math.max(0, sh - 4));
+        ctx.clip();
 
-        const handles = getResizeHandlesForPiece(sel);
-        for (const h of handles) {
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#1d4ed8';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(h.cx - 5, h.cy - 5, 10, 10, 2);
-          ctx.fill();
-          ctx.stroke();
+        const textColor = getContrastingTextColor(piece.color);
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+
+        const fontSize = clamp(Math.min(13, sh * 0.38), 10, 14);
+        ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+        ctx.fillText(piece.label, sx + 6, sy + 5);
+
+        if (sh >= 34 && sw >= 54) {
+          ctx.font = `500 ${Math.max(9, fontSize - 2)}px "JetBrains Mono", monospace`;
+          ctx.globalAlpha = 0.85;
+          ctx.fillText(`${piece.w}×${piece.h}`, sx + 6, sy + 6 + fontSize + 1);
         }
+
         ctx.restore();
       }
 
-      updateFooterStats();
-    }
-
-    function syncSelectedPieceEditor() {
-      const p = getSelectedPiece();
-      if (!p) {
-        noPieceSelectedEl.classList.remove('hidden');
-        selectedPieceEditorEl.classList.add('hidden');
-        return;
-      }
-      noPieceSelectedEl.classList.add('hidden');
-      selectedPieceEditorEl.classList.remove('hidden');
-
-      selPieceIdBadgeEl.textContent = p.id;
-      syncSelectedPieceInputs(p);
-    }
-
-    function syncSelectedPieceInputs(p) {
-      if (!p) return;
-      if (document.activeElement !== selLabelInput) selLabelInput.value = p.label || '';
-      if (document.activeElement !== selXInput) selXInput.value = p.x;
-      if (document.activeElement !== selYInput) selYInput.value = p.y;
-      if (document.activeElement !== selWInput) selWInput.value = p.w;
-      if (document.activeElement !== selHInput) selHInput.value = p.h;
-
-      selFillInput.value = p.fill;
-      selFillHexEl.textContent = p.fill.toUpperCase();
-      selBorderInput.value = p.border;
-      selTextColorInput.value = p.textColor;
-
-      const pct = Math.round(p.opacity * 100);
-      selOpacityInput.value = pct;
-      selOpacityValEl.textContent = `${pct}%`;
-    }
-
-    function syncToolbarToggles() {
-      // Tool buttons
-      document.querySelectorAll('.tool-btn').forEach((btn) => {
-        const isActive = btn.id === `tool${state.tool.charAt(0).toUpperCase() + state.tool.slice(1)}`;
-        btn.className = isActive
-          ? 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition'
-          : 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition';
-      });
-
-      // Snap toggle
-      const snapBtn = document.getElementById('btnToggleSnap');
-      snapBtn.className = state.settings.snapToGrid
-        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-800/70 border-slate-700 text-slate-400';
-
-      // Grid toggle
-      const gridBtn = document.getElementById('btnToggleGrid');
-      gridBtn.className = state.settings.showGrid
-        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-500/15 border-blue-500/40 text-blue-300'
-        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-slate-800/70 border-slate-700 text-slate-400';
-    }
-
-    function renderLayersList() {
-      const container = document.getElementById('layersList');
-      layerCountBadgeEl.textContent = String(state.pieces.length);
-
-      if (state.pieces.length === 0) {
-        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No pieces on baseplate yet.</div>`;
-        return;
-      }
-
-      // Render top-most first so top layer is at top of list
-      const frag = document.createDocumentFragment();
-      for (let i = state.pieces.length - 1; i >= 0; i--) {
-        const p = state.pieces[i];
-        const isSel = p.id === state.selectedId;
-        const row = document.createElement('div');
-        row.className = `flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
-          isSel
-            ? 'bg-blue-500/15 border-blue-500/50 text-white'
-            : 'bg-slate-950/70 border-slate-800 hover:border-slate-700 text-slate-300'
-        }`;
-        row.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-4 h-4 rounded shrink-0 border border-white/20" style="background:${p.fill};opacity:${p.opacity}"></span>
-            <div class="min-w-0">
-              <div class="text-xs font-semibold truncate">${p.label ? escapeHtml(p.label) : '<span class="text-slate-500 italic">Unlabeled</span>'}</div>
-              <div class="text-[10px] font-mono text-slate-400">${p.w}×${p.h} @ (${p.x}, ${p.y}) • L${i + 1}</div>
-            </div>
-          </div>
-          <span class="text-[10px] font-mono text-slate-500">${Math.round(p.opacity * 100)}%</span>
-        `;
-        row.addEventListener('click', () => selectPiece(p.id));
-        frag.appendChild(row);
-      }
-
-      container.innerHTML = '';
-      container.appendChild(frag);
-    }
-
-    function escapeHtml(str) {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function updateFooterStats() {
-      footerBaseDimsEl.textContent = `${state.baseplate.width}×${state.baseplate.height}`;
-      footerPieceStatsEl.textContent = `${state.pieces.length} ${state.pieces.length === 1 ? 'piece' : 'pieces'}`;
-    }
-
-    function initSwatchGrid() {
-      const grid = document.getElementById('swatchGrid');
-      grid.innerHTML = '';
-      PALETTE.forEach((sw) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.title = sw.fill;
-        btn.className = 'w-full aspect-square rounded-md border border-white/15 hover:scale-110 transition shadow-sm';
-        btn.style.backgroundColor = sw.fill;
-        btn.addEventListener('click', () => {
-          const p = getSelectedPiece();
-          if (!p) return;
-          p.fill = sw.fill;
-          p.border = sw.border;
-          p.textColor = sw.text;
-          commitHistory();
-          syncSelectedPieceInputs(p);
-          renderLayersList();
-          requestDraw();
-        });
-        grid.appendChild(btn);
-      });
-    }
-
-    // =========================================================================
-    // TAB SWITCHING & CONFIRM MODAL
-    // =========================================================================
-    function switchSidebarTab(tabName) {
-      document.querySelectorAll('.sidebar-tab').forEach((btn) => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-500 text-blue-400 bg-blue-500/5 transition'
-          : 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
-      });
-      document.getElementById('panelPiece').classList.toggle('hidden', tabName !== 'piece');
-      document.getElementById('panelBaseplate').classList.toggle('hidden', tabName !== 'baseplate');
-      document.getElementById('panelLayers').classList.toggle('hidden', tabName !== 'layers');
-      if (tabName === 'layers') renderLayersList();
-    }
-
-    document.querySelectorAll('.sidebar-tab').forEach((btn) => {
-      btn.addEventListener('click', () => switchSidebarTab(btn.dataset.tab));
-    });
-
-    function openConfirmModal(onOk) {
-      const modal = document.getElementById('confirmModal');
-      const btnOk = document.getElementById('btnConfirmOk');
-      const btnCancel = document.getElementById('btnConfirmCancel');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      const cleanup = () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        btnOk.removeEventListener('click', handleOk);
-        btnCancel.removeEventListener('click', cleanup);
-      };
-      const handleOk = () => {
-        cleanup();
-        onOk();
-      };
-
-      btnOk.addEventListener('click', handleOk);
-      btnCancel.addEventListener('click', cleanup);
-    }
-
-    // =========================================================================
-    // EVENT BINDINGS
-    // =========================================================================
-    function setTool(t) {
-      state.tool = t;
-      syncToolbarToggles();
-      requestDraw();
-    }
-
-    document.getElementById('toolSelect').addEventListener('click', () => setTool('select'));
-    document.getElementById('toolDraw').addEventListener('click', () => setTool('draw'));
-    document.getElementById('toolPan').addEventListener('click', () => setTool('pan'));
-
-    document.getElementById('btnQuickAddRect').addEventListener('click', () => addPieceInCurrentView(false));
-    document.getElementById('btnQuickAddSquare').addEventListener('click', () => addPieceInCurrentView(true));
-    document.getElementById('btnCreateCenter').addEventListener('click', () => addPieceInCurrentView(state.newPiece.lockSquare));
-    document.getElementById('btnActivateDraw').addEventListener('click', () => {
-      setTool('draw');
-      showToast('Drag on the grid to draw a piece, or click to stamp');
-    });
-
-    document.getElementById('btnToggleSnap').addEventListener('click', () => {
-      state.settings.snapToGrid = !state.settings.snapToGrid;
-      syncAllUI();
-      showToast(`Snap to Grid: ${state.settings.snapToGrid ? 'ON' : 'OFF'}`);
-    });
-
-    document.getElementById('btnToggleGrid').addEventListener('click', () => {
-      state.settings.showGrid = !state.settings.showGrid;
-      syncAllUI();
-      requestDraw();
-    });
-
-    document.getElementById('btnUndo').addEventListener('click', undo);
-    document.getElementById('btnRedo').addEventListener('click', redo);
-
-    document.getElementById('btnZoomIn').addEventListener('click', () => setZoomCentered(state.camera.zoom * 1.25));
-    document.getElementById('btnZoomOut').addEventListener('click', () => setZoomCentered(state.camera.zoom / 1.25));
-    zoomResetBtn.addEventListener('click', () => setZoomCentered(1.0));
-    document.getElementById('btnFitScreen').addEventListener('click', fitBaseplateToScreen);
-
-    document.getElementById('btnToggleSidebar').addEventListener('click', () => {
-      document.getElementById('inspectorSidebar').classList.toggle('hidden');
-      resizeCanvasToContainer();
-    });
-
-    // New Piece Defaults bindings
-    btnLockNewSquare.addEventListener('click', () => {
-      state.newPiece.lockSquare = !state.newPiece.lockSquare;
-      lockNewSquareIcon.className = state.newPiece.lockSquare ? 'fa-solid fa-lock text-[10px]' : 'fa-solid fa-lock-open text-[10px]';
-      btnLockNewSquare.className = state.newPiece.lockSquare
-        ? 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-indigo-600/25 border-indigo-500/50 text-indigo-200'
-        : 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
-      if (state.newPiece.lockSquare) {
-        state.newPiece.h = state.newPiece.w;
-        newHInput.value = state.newPiece.h;
-      }
-    });
-
-    newWInput.addEventListener('input', () => {
-      const val = clamp(parseInt(newWInput.value, 10) || 1, 1, state.baseplate.width);
-      state.newPiece.w = val;
-      if (state.newPiece.lockSquare) {
-        state.newPiece.h = val;
-        newHInput.value = val;
-      }
-    });
-
-    newHInput.addEventListener('input', () => {
-      const val = clamp(parseInt(newHInput.value, 10) || 1, 1, state.baseplate.height);
-      state.newPiece.h = val;
-      if (state.newPiece.lockSquare) {
-        state.newPiece.w = val;
-        newWInput.value = val;
-      }
-    });
-
-    document.querySelectorAll('.preset-new-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const [wRaw, hRaw] = btn.dataset.setNew.split(',').map(Number);
-        state.newPiece.w = clamp(wRaw, 1, state.baseplate.width);
-        state.newPiece.h = clamp(hRaw, 1, state.baseplate.height);
-        newWInput.value = state.newPiece.w;
-        newHInput.value = state.newPiece.h;
-      });
-    });
-
-    newLabelInput.addEventListener('input', () => {
-      state.newPiece.label = newLabelInput.value;
-    });
-
-    newColorInput.addEventListener('input', () => {
-      state.newPiece.fill = newColorInput.value;
-      state.newPiece.border = lightenHex(newColorInput.value, 45);
-      state.newPiece.textColor = getContrastingTextColor(newColorInput.value);
-      newColorHexEl.textContent = newColorInput.value.toUpperCase();
-    });
-
-    // Selected Piece Editor bindings
-    selLabelInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      p.label = selLabelInput.value;
-      renderLayersList();
-      requestDraw();
-    });
-    selLabelInput.addEventListener('change', commitHistory);
-
-    function bindSelNum(inputEl, prop, minVal, maxFn) {
-      inputEl.addEventListener('input', () => {
-        const p = getSelectedPiece();
-        if (!p) return;
-        const raw = parseInt(inputEl.value, 10);
-        if (isNaN(raw)) return;
-        p[prop] = clamp(raw, minVal, maxFn(p));
-        renderLayersList();
-        requestDraw();
-      });
-      inputEl.addEventListener('change', () => {
-        const p = getSelectedPiece();
-        if (p) syncSelectedPieceInputs(p);
-        commitHistory();
-      });
-    }
-
-    bindSelNum(selXInput, 'x', 0, (p) => Math.max(0, state.baseplate.width - p.w));
-    bindSelNum(selYInput, 'y', 0, (p) => Math.max(0, state.baseplate.height - p.h));
-    bindSelNum(selWInput, 'w', 1, (p) => Math.max(1, state.baseplate.width - p.x));
-    bindSelNum(selHInput, 'h', 1, (p) => Math.max(1, state.baseplate.height - p.y));
-
-    document.getElementById('btnMakeSquare').addEventListener('click', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      const side = clamp(p.w, 1, Math.min(state.baseplate.width - p.x, state.baseplate.height - p.y));
-      p.w = side;
-      p.h = side;
-      syncSelectedPieceInputs(p);
-      commitHistory();
-      renderLayersList();
-      requestDraw();
-    });
-
-    selFillInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      p.fill = selFillInput.value;
-      p.border = lightenHex(selFillInput.value, 45);
-      p.textColor = getContrastingTextColor(selFillInput.value);
-      selFillHexEl.textContent = selFillInput.value.toUpperCase();
-      selBorderInput.value = p.border;
-      selTextColorInput.value = p.textColor;
-      renderLayersList();
-      requestDraw();
-    });
-    selFillInput.addEventListener('change', commitHistory);
-
-    selBorderInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      p.border = selBorderInput.value;
-      requestDraw();
-    });
-    selBorderInput.addEventListener('change', commitHistory);
-
-    selTextColorInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      p.textColor = selTextColorInput.value;
-      requestDraw();
-    });
-    selTextColorInput.addEventListener('change', commitHistory);
-
-    selOpacityInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      const pct = parseInt(selOpacityInput.value, 10);
-      p.opacity = pct / 100;
-      selOpacityValEl.textContent = `${pct}%`;
-      renderLayersList();
-      requestDraw();
-    });
-    selOpacityInput.addEventListener('change', commitHistory);
-
-    document.getElementById('btnZFront').addEventListener('click', () => moveZOrder('front'));
-    document.getElementById('btnZForward').addEventListener('click', () => moveZOrder('forward'));
-    function createPiece({ x, y, w, h, label, fill, border, textColor, opacity = 0.78 }) {
-      const clampedW = clamp(Math.round(w) || 1, 1, state.baseplate.width);
-      const clampedH = clamp(Math.round(h) || 1, 1, state.baseplate.height);
-      const clampedX = clamp(Math.round(x) || 0, 0, Math.max(0, state.baseplate.width - clampedW));
-      const clampedY = clamp(Math.round(y) || 0, 0, Math.max(0, state.baseplate.height - clampedH));
-
-      const piece = {
-        id: `p-${nextPieceNum++}`,
-        x: clampedX,
-        y: clampedY,
-        w: clampedW,
-        h: clampedH,
-        label: (label || '').trim(),
-        fill: fill || '#2563eb',
-        border: border || darkenHex(fill || '#2563eb', 28),
-        textColor: textColor || getContrastingTextColor(fill || '#2563eb'),
-        opacity: clamp(opacity, 0.1, 1),
-      };
-
-      state.pieces.push(piece);
-      state.selectedId = piece.id;
-      commitHistory();
-      syncAllUI();
-      requestDraw();
-    }
-
-    baseWInput.addEventListener('change', () => applyBaseplateDimensions(baseWInput.value, baseHInput.value));
-    baseHInput.addEventListener('change', () => applyBaseplateDimensions(baseWInput.value, baseHInput.value));
-
-    document.querySelectorAll('.base-preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const [w, h] = btn.dataset.basePreset.split(',').map(Number);
-        applyBaseplateDimensions(w, h);
-        fitBaseplateToScreen();
-        showToast(`Baseplate set to ${w}×${h}`);
-      });
-    });
-
-    baseBgColorInput.addEventListener('input', () => {
-      state.baseplate.bgColor = baseBgColorInput.value;
-      baseBgHexEl.textContent = baseBgColorInput.value.toUpperCase();
-      requestDraw();
-    });
-    baseBgColorInput.addEventListener('change', commitHistory);
-
-    baseGridColorInput.addEventListener('input', () => {
-      state.baseplate.gridColor = baseGridColorInput.value;
-      baseGridHexEl.textContent = baseGridColorInput.value.toUpperCase();
-      requestDraw();
-    });
-    baseGridColorInput.addEventListener('change', commitHistory);
-
-    optSnapGridInput.addEventListener('change', () => {
-      state.settings.snapToGrid = optSnapGridInput.checked;
-      syncToolbarToggles();
-    });
-
-    optShowGridInput.addEventListener('change', () => {
-      state.settings.showGrid = optShowGridInput.checked;
-      syncToolbarToggles();
-      requestDraw();
-    });
-
-    optAdaptiveGridInput.addEventListener('change', () => {
-      state.settings.adaptiveGrid = optAdaptiveGridInput.checked;
-      requestDraw();
-    });
-
-    optShowDimsInput.addEventListener('change', () => {
-      state.settings.showDimensions = optShowDimsInput.checked;
-      requestDraw();
-    });
-
-    document.getElementById('btnClearAllPieces').addEventListener('click', () => {
-      openConfirmModal(() => {
-        state.pieces = [];
-        state.selectedId = null;
-        commitHistory();
-        syncAllUI();
-        requestDraw();
-        showToast('Cleared all pieces');
-      });
-    });
-
-    // =========================================================================
-    // JSON EXPORT / IMPORT
-    // =========================================================================
-    document.getElementById('btnExportJson').addEventListener('click', () => {
-      const payload = {
-        app: 'GridCraft Studio',
-        version: 1,
-        baseplate: state.baseplate,
-        settings: state.settings,
-        pieces: state.pieces,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `gridcraft-${state.baseplate.width}x${state.baseplate.height}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Exported layout JSON');
-    });
-    function syncToolbarToggles() {
-      // Tool buttons
-      document.querySelectorAll('.tool-btn').forEach((btn) => {
-        const isActive = btn.id === `tool${state.tool.charAt(0).toUpperCase() + state.tool.slice(1)}`;
-        btn.className = isActive
-          ? 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-xs transition'
-          : 'tool-btn flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
-      });
-
-      // Snap toggle
-      const snapBtn = document.getElementById('btnToggleSnap');
-      snapBtn.className = state.settings.snapToGrid
-        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700'
-        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-white border-slate-200 text-slate-600';
-
-      // Grid toggle
-      const gridBtn = document.getElementById('btnToggleGrid');
-      gridBtn.className = state.settings.showGrid
-        ? 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-blue-50 border-blue-200 text-blue-700'
-        : 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition shrink-0 bg-white border-slate-200 text-slate-600';
-    }
-
-    function renderLayersList() {
-      const container = document.getElementById('layersList');
-      layerCountBadgeEl.textContent = String(state.pieces.length);
-
-      if (state.pieces.length === 0) {
-        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No pieces on baseplate yet.</div>`;
-        return;
-      }
-
-      // Render top-most first so top layer is at top of list
-      const frag = document.createDocumentFragment();
-      for (let i = state.pieces.length - 1; i >= 0; i--) {
-        const p = state.pieces[i];
-        const isSel = p.id === state.selectedId;
-        const row = document.createElement('div');
-        row.className = `flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
-          isSel
-            ? 'bg-blue-50 border-blue-300 text-slate-900'
-            : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800'
-        }`;
-        row.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-4 h-4 rounded shrink-0 border border-slate-900/15" style="background:${p.fill};opacity:${p.opacity}"></span>
-            <div class="min-w-0">
-              <div class="text-xs font-semibold truncate">${p.label ? escapeHtml(p.label) : '<span class="text-slate-400 italic">Unlabeled</span>'}</div>
-              <div class="text-[10px] font-mono text-slate-500">${p.w}×${p.h} @ (${p.x}, ${p.y}) • L${i + 1}</div>
-            </div>
-          </div>
-          <span class="text-[10px] font-mono text-slate-500">${Math.round(p.opacity * 100)}%</span>
-        `;
-        row.addEventListener('click', () => selectPiece(p.id));
-        frag.appendChild(row);
-      }
-
-      container.innerHTML = '';
-      container.appendChild(frag);
-    }
-
-    function initSwatchGrid() {
-      const grid = document.getElementById('swatchGrid');
-      grid.innerHTML = '';
-      PALETTE.forEach((sw) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.title = sw.fill;
-        btn.className = 'w-full aspect-square rounded-md border border-slate-900/15 hover:scale-110 transition shadow-2xs';
-        btn.style.backgroundColor = sw.fill;
-        btn.addEventListener('click', () => {
-          const p = getSelectedPiece();
-          if (!p) return;
-          p.fill = sw.fill;
-          p.border = sw.border;
-          p.textColor = sw.text;
-          commitHistory();
-          syncSelectedPieceInputs(p);
-          renderLayersList();
-          requestDraw();
-        });
-        grid.appendChild(btn);
-      });
-    }
-
-    // =========================================================================
-    // TAB SWITCHING & CONFIRM MODAL
-    // =========================================================================
-    function switchSidebarTab(tabName) {
-      document.querySelectorAll('.sidebar-tab').forEach((btn) => {
-        const active = btn.dataset.tab === tabName;
-        btn.className = active
-          ? 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-white transition'
-          : 'sidebar-tab py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition';
-      });
-      document.getElementById('panelPiece').classList.toggle('hidden', tabName !== 'piece');
-      document.getElementById('panelBaseplate').classList.toggle('hidden', tabName !== 'baseplate');
-      document.getElementById('panelLayers').classList.toggle('hidden', tabName !== 'layers');
-      if (tabName === 'layers') renderLayersList();
-    }
-
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      // =========================================================================
+      // POINTER & KEYBOARD INTERACTION HANDLERS
+      // =========================================================================
+      function handlePointerDown(e) {
+        if (e.button !== 0 && e.button !== 1) return;
         e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        redo();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (state.selectedId) {
-          e.preventDefault();
-          deleteSelectedPiece();
+
+        const isMiddleClick = e.button === 1;
+
+        // 1. Check resize handle first if a piece is selected
+        if (!isMiddleClick && hitTestSelectedResizeHandle(e.clientX, e.clientY)) {
+          const sel = getSelectedPiece();
+          state.interaction.mode = 'resize';
+          state.interaction.startClientX = e.clientX;
+          state.interaction.startClientY = e.clientY;
+          state.interaction.startPieceW = sel.w;
+          state.interaction.startPieceH = sel.h;
+          dom.canvas.classList.add('resizing-piece');
+          return;
         }
-      } else if (e.key.toLowerCase() === 'v') {
-        setTool('select');
-      } else if (e.key.toLowerCase() === 'r') {
-        setTool('draw');
-      } else if (e.key.toLowerCase() === 'h') {
-        setTool('pan');
-    // New Piece Defaults bindings
-    btnLockNewSquare.addEventListener('click', () => {
-      state.newPiece.lockSquare = !state.newPiece.lockSquare;
-      lockNewSquareIcon.className = state.newPiece.lockSquare ? 'fa-solid fa-lock text-[10px]' : 'fa-solid fa-lock-open text-[10px]';
-      btnLockNewSquare.className = state.newPiece.lockSquare
-        ? 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-indigo-50 border-indigo-200 text-indigo-700'
-        : 'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition bg-white border-slate-300 text-slate-700 hover:bg-slate-100';
-      if (state.newPiece.lockSquare) {
-        state.newPiece.h = state.newPiece.w;
-        newHInput.value = state.newPiece.h;
+
+        // 2. Check if clicking on a piece
+        const hitPiece = !isMiddleClick ? hitTestPiece(e.clientX, e.clientY) : null;
+        if (hitPiece) {
+          selectPiece(hitPiece.id, false);
+          state.interaction.mode = 'move';
+          state.interaction.startClientX = e.clientX;
+          state.interaction.startClientY = e.clientY;
+          state.interaction.startPieceX = hitPiece.x;
+          state.interaction.startPieceY = hitPiece.y;
+          dom.canvas.classList.add('moving-piece');
+          return;
+        }
+
+        // 3. Otherwise pan the viewport (and deselect if left-clicked empty space)
+        if (!isMiddleClick) {
+          selectPiece(null, false);
+        }
+        state.interaction.mode = 'pan';
+        state.interaction.startClientX = e.clientX;
+        state.interaction.startClientY = e.clientY;
+        state.interaction.startPanX = state.view.panX;
+        state.interaction.startPanY = state.view.panY;
+        dom.canvas.classList.add('panning');
       }
-    });
 
-    newColorInput.addEventListener('input', () => {
-      state.newPiece.fill = newColorInput.value;
-      state.newPiece.border = darkenHex(newColorInput.value, 28);
-      state.newPiece.textColor = getContrastingTextColor(newColorInput.value);
-      newColorHexEl.textContent = newColorInput.value.toUpperCase();
-    });
+      function handlePointerMove(e) {
+        const worldPos = screenToWorld(e.clientX, e.clientY);
+        const gx = Math.floor(worldPos.gx);
+        const gy = Math.floor(worldPos.gy);
+        state.interaction.pointerGridX = gx;
+        state.interaction.pointerGridY = gy;
 
-    selFillInput.addEventListener('input', () => {
-      const p = getSelectedPiece();
-      if (!p) return;
-      p.fill = selFillInput.value;
-      p.border = darkenHex(selFillInput.value, 28);
-      p.textColor = getContrastingTextColor(selFillInput.value);
-      selFillHexEl.textContent = selFillInput.value.toUpperCase();
-      selBorderInput.value = p.border;
-      selTextColorInput.value = p.textColor;
-      renderLayersList();
-      requestDraw();
-    });
-    selFillInput.addEventListener('change', commitHistory);
+        if (dom.telemetryCursor) {
+          dom.telemetryCursor.textContent = `${gx}, ${gy}`;
+        }
 
-          state.baseplate = {
-            width: clamp(parseInt(data.baseplate.width, 10) || 64, 1, MAX_BASEPLATE),
-            height: clamp(parseInt(data.baseplate.height, 10) || 64, 1, MAX_BASEPLATE),
-            bgColor: data.baseplate.bgColor || '#ffffff',
-            gridColor: data.baseplate.gridColor || '#e2e8f0',
-          };
-          if (data.settings) {
-            state.settings.snapToGrid = data.settings.snapToGrid ?? true;
-            state.settings.showGrid = data.settings.showGrid ?? true;
-            state.settings.adaptiveGrid = data.settings.adaptiveGrid ?? true;
-            state.settings.showDimensions = data.settings.showDimensions ?? true;
+        const mode = state.interaction.mode;
+        if (mode === 'none') return;
+
+        const dxPx = e.clientX - state.interaction.startClientX;
+        const dyPx = e.clientY - state.interaction.startClientY;
+
+        if (mode === 'pan') {
+          state.view.panX = state.interaction.startPanX + dxPx;
+          state.view.panY = state.interaction.startPanY + dyPx;
+          requestRender();
+          return;
+        }
+
+        const sel = getSelectedPiece();
+        if (!sel) return;
+
+        if (mode === 'move') {
+          const deltaGridX = dxPx / state.view.zoom;
+          const deltaGridY = dyPx / state.view.zoom;
+          let nextX = state.interaction.startPieceX + deltaGridX;
+          let nextY = state.interaction.startPieceY + deltaGridY;
+
+          if (state.settings.snapToGrid) {
+            nextX = Math.round(nextX);
+            nextY = Math.round(nextY);
+          } else {
+            nextX = Math.round(nextX * 10) / 10;
+            nextY = Math.round(nextY * 10) / 10;
           }
-          state.pieces = data.pieces.map((p, idx) => ({
-            id: String(p.id || `p-${Date.now()}-${idx}`),
-            x: clamp(Number(p.x) || 0, 0, state.baseplate.width),
-            y: clamp(Number(p.y) || 0, 0, state.baseplate.height),
-            w: clamp(Number(p.w) || 1, 1, state.baseplate.width),
-            h: clamp(Number(p.h) || 1, 1, state.baseplate.height),
-            label: String(p.label || ''),
-            fill: String(p.fill || '#2563eb'),
-            border: String(p.border || '#1d4ed8'),
-            textColor: String(p.textColor || '#ffffff'),
-            opacity: clamp(Number(p.opacity ?? 0.78), 0.05, 1),
-          }));
-          state.selectedId = state.pieces[0]?.id || null;
-          commitHistory();
-          syncAllUI();
-          fitBaseplateToScreen();
-          showToast('Imported layout JSON');
-        } catch (_) {
-          showToast('Invalid JSON layout file');
-        }
-        jsonFileInput.value = '';
-      };
-      reader.readAsText(file);
-    });
 
-    // =========================================================================
-    // INITIALIZATION
-    // =========================================================================
-    initSwatchGrid();
-    commitHistory();
-    syncAllUI();
-    resizeCanvasToContainer();
-    fitBaseplateToScreen();
+          sel.x = clamp(nextX, -MAX_DIMENSION, MAX_DIMENSION * 2);
+          sel.y = clamp(nextY, -MAX_DIMENSION, MAX_DIMENSION * 2);
+          syncInspectorFromSelected();
+          requestRender();
+          return;
+        }
+
+        if (mode === 'resize') {
+          const deltaGridW = dxPx / state.view.zoom;
+          const deltaGridH = dyPx / state.view.zoom;
+          let nextW = state.interaction.startPieceW + deltaGridW;
+          let nextH = state.interaction.startPieceH + deltaGridH;
+
+          if (state.settings.snapToGrid) {
+            nextW = Math.round(nextW);
+            nextH = Math.round(nextH);
+          } else {
+            nextW = Math.round(nextW);
+            nextH = Math.round(nextH);
+          }
+
+          sel.w = clamp(nextW, MIN_DIMENSION, MAX_DIMENSION);
+          sel.h = clamp(nextH, MIN_DIMENSION, MAX_DIMENSION);
+          syncInspectorFromSelected();
+          requestRender();
+        }
+      }
+
+      function handlePointerUp() {
+        if (state.interaction.mode !== 'none') {
+          dom.canvas.classList.remove('panning', 'moving-piece', 'resizing-piece');
+          state.interaction.mode = 'none';
+          saveToLocalStorage();
+          syncLayersList();
+        }
+      }
+
+      function handleWheel(e) {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+        setZoomAroundPoint(state.view.zoom * zoomFactor, e.clientX, e.clientY);
+      }
+
+      function handleKeyDown(e) {
+        // Ignore shortcuts when typing in an input or textarea
+        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') {
+          return;
+        }
+
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+          e.preventDefault();
+          deletePiece(state.selectedId);
+        } else if (e.key === 'Escape') {
+          selectPiece(null, false);
+          closeMobileSidebar();
+        }
+      }
+
+      // =========================================================================
+      // UI SYNCHRONIZATION & CONTROLS BINDING
+      // =========================================================================
+      function setActiveTab(tabName) {
+        state.ui.activeTab = tabName;
+
+        const tabs = [
+          { key: 'create', btn: dom.tabCreateBtn, content: dom.tabCreateContent },
+          { key: 'inspector', btn: dom.tabInspectorBtn, content: dom.tabInspectorContent },
+          { key: 'layers', btn: dom.tabLayersBtn, content: dom.tabLayersContent }
+        ];
+
+        tabs.forEach(({ key, btn, content }) => {
+          const isActive = key === tabName;
+          content.classList.toggle('hidden', !isActive);
+          if (isActive) {
+            btn.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-blue-700 shadow-2xs border border-slate-200/80';
+          } else {
+            btn.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/60';
+          }
+        });
+      }
+
+      function openMobileSidebar() {
+        dom.sidebarPanel.classList.remove('translate-x-full');
+        dom.sidebarBackdrop.classList.remove('hidden');
+      }
+
+      function closeMobileSidebar() {
+        dom.sidebarPanel.classList.add('translate-x-full');
+        dom.sidebarBackdrop.classList.add('hidden');
+      }
+
+      function updateToggleButtonStyles() {
+        const applyStyle = (btn, labelEl, active, onText, offText) => {
+          btn.setAttribute('aria-pressed', String(active));
+          labelEl.textContent = active ? onText : offText;
+          if (active) {
+            btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition border bg-blue-50 text-blue-700 border-blue-200';
+          } else {
+            btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70';
+          }
+        };
+
+        applyStyle(dom.snapToggleBtn, dom.snapToggleLabel, state.settings.snapToGrid, 'Snap: ON', 'Snap: OFF');
+        applyStyle(dom.gridToggleBtn, dom.gridToggleLabel, state.settings.showGrid, 'Grid: ON', 'Grid: OFF');
+        applyStyle(dom.labelsToggleBtn, dom.labelsToggleLabel, state.settings.showLabels, 'Labels: ON', 'Labels: OFF');
+      }
+
+      function syncInspectorFromSelected() {
+        const piece = getSelectedPiece();
+        if (dom.selectedBadgeDot) {
+          dom.selectedBadgeDot.classList.toggle('hidden', !piece);
+        }
+
+        if (!piece) {
+          dom.noSelectionState.classList.remove('hidden');
+          dom.selectionEditor.classList.add('hidden');
+          return;
+        }
+
+        dom.noSelectionState.classList.add('hidden');
+        dom.selectionEditor.classList.remove('hidden');
+
+        dom.selectedIdBadge.textContent = `${piece.w}×${piece.h}`;
+        dom.editPieceLabel.value = piece.label;
+        dom.editPieceX.value = piece.x;
+        dom.editPieceY.value = piece.y;
+        dom.editPieceW.value = piece.w;
+        dom.editPieceH.value = piece.h;
+        dom.editPieceColor.value = piece.color;
+        dom.editPieceColorHex.textContent = piece.color.toUpperCase();
+      }
+
+      function syncLayersList() {
+        dom.layerCountPill.textContent = String(state.pieces.length);
+        if (dom.telemetryCount) {
+          dom.telemetryCount.textContent = String(state.pieces.length);
+        }
+
+        dom.layersListContainer.innerHTML = '';
+
+        if (state.pieces.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-center py-8 px-3 bg-slate-50 border border-dashed border-slate-300 rounded-2xl text-xs text-slate-500';
+          empty.textContent = 'No pieces added yet. Use "Add & Plate" to create rectangles or squares.';
+          dom.layersListContainer.appendChild(empty);
+          return;
+        }
+
+        // Display top-to-bottom (reverse of render order)
+        for (let i = state.pieces.length - 1; i >= 0; i--) {
+          const piece = state.pieces[i];
+          const isSelected = piece.id === state.selectedId;
+
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border transition cursor-pointer ${
+            isSelected
+              ? 'bg-blue-50/80 border-blue-300'
+              : 'bg-white border-slate-200 hover:bg-slate-50'
+          }`;
+
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2.5 min-w-0 flex-1';
+
+          const swatch = document.createElement('span');
+          swatch.className = 'w-4 h-4 rounded-md shrink-0 border border-black/15';
+          swatch.style.backgroundColor = piece.color;
+
+          const textWrap = document.createElement('div');
+          textWrap.className = 'min-w-0';
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'text-xs font-semibold text-slate-800 truncate';
+          titleEl.textContent = piece.label;
+
+          const metaEl = document.createElement('div');
+          metaEl.className = 'text-[11px] font-mono text-slate-500';
+          metaEl.textContent = `${piece.w}×${piece.h} @ (${piece.x}, ${piece.y})`;
+
+          textWrap.appendChild(titleEl);
+          textWrap.appendChild(metaEl);
+          left.appendChild(swatch);
+          left.appendChild(textWrap);
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition';
+          delBtn.title = 'Delete piece';
+          delBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`;
+          delBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            deletePiece(piece.id);
+          });
+
+          actions.appendChild(delBtn);
+          row.appendChild(left);
+          row.appendChild(actions);
+
+          row.addEventListener('click', () => {
+            selectPiece(piece.id, true);
+            closeMobileSidebar();
+          });
+
+          dom.layersListContainer.appendChild(row);
+        }
+      }
+
+      function syncAllControlsFromState() {
+        dom.plateWidthInput.value = state.plate.width;
+        dom.plateHeightInput.value = state.plate.height;
+        dom.plateColorInput.value = state.plate.color;
+        dom.plateColorHex.textContent = state.plate.color.toUpperCase();
+
+        if (dom.telemetryPlate) {
+          dom.telemetryPlate.textContent = `${state.plate.width}×${state.plate.height}`;
+        }
+
+        dom.newPieceColorHex.textContent = dom.newPieceColor.value.toUpperCase();
+        updateToggleButtonStyles();
+        updateZoomBadge();
+        syncInspectorFromSelected();
+        syncLayersList();
+      }
+
+      function renderColorSwatches(container, onPick) {
+        container.innerHTML = '';
+        PALETTE_SWATCHES.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-6 h-6 rounded-full border border-black/15 shadow-2xs hover:scale-110 transition';
+          btn.style.backgroundColor = hex;
+          btn.title = hex;
+          btn.addEventListener('click', () => onPick(hex));
+          container.appendChild(btn);
+        });
+      }
+
+      function bindEvents() {
+        // Resize listener
+        window.addEventListener('resize', resizeCanvasToContainer);
+
+        // Mobile sidebar toggles
+        dom.toggleSidebarBtn.addEventListener('click', openMobileSidebar);
+        dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+        // Sidebar tabs
+        dom.tabCreateBtn.addEventListener('click', () => setActiveTab('create'));
+        dom.tabInspectorBtn.addEventListener('click', () => setActiveTab('inspector'));
+        dom.tabLayersBtn.addEventListener('click', () => setActiveTab('layers'));
+
+        // Shape toggle for new piece (Rectangle vs Square)
+        dom.shapeRectBtn.addEventListener('click', () => {
+          state.ui.newPieceShape = 'rect';
+          dom.shapeRectBtn.className = 'px-2 py-0.5 rounded-md bg-white text-slate-900 shadow-2xs transition';
+          dom.shapeSquareBtn.className = 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+        });
+
+        dom.shapeSquareBtn.addEventListener('click', () => {
+          state.ui.newPieceShape = 'square';
+          dom.shapeSquareBtn.className = 'px-2 py-0.5 rounded-md bg-white text-slate-900 shadow-2xs transition';
+          dom.shapeRectBtn.className = 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+          const w = sanitizeDimension(dom.newPieceW.value, 8);
+          dom.newPieceW.value = w;
+          dom.newPieceH.value = w;
+        });
+
+        dom.newPieceW.addEventListener('input', () => {
+          if (state.ui.newPieceShape === 'square') {
+            dom.newPieceH.value = dom.newPieceW.value;
+          }
+        });
+
+        dom.newPieceH.addEventListener('input', () => {
+          if (state.ui.newPieceShape === 'square') {
+            dom.newPieceW.value = dom.newPieceH.value;
+          }
+        });
+
+        // Quick size buttons
+        document.querySelectorAll('.quick-size-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const spec = btn.getAttribute('data-preset-size') || '8x8';
+            const [pw, ph] = spec.split('x').map(Number);
+            dom.newPieceW.value = sanitizeDimension(pw, 8);
+            dom.newPieceH.value = sanitizeDimension(ph, 8);
+            if (pw === ph) {
+              state.ui.newPieceShape = 'square';
+              dom.shapeSquareBtn.click();
+            } else {
+              state.ui.newPieceShape = 'rect';
+              dom.shapeRectBtn.click();
+            }
+          });
+        });
+
+        // Color swatches for new piece
+        renderColorSwatches(dom.newColorSwatches, (hex) => {
+          dom.newPieceColor.value = hex;
+          dom.newPieceColorHex.textContent = hex.toUpperCase();
+        });
+
+        dom.newPieceColor.addEventListener('input', () => {
+          dom.newPieceColorHex.textContent = dom.newPieceColor.value.toUpperCase();
+        });
+
+        // Add piece button
+        dom.addPieceBtn.addEventListener('click', addPieceFromForm);
+
+        // Main baseplate inputs
+        const handlePlateSizeChange = () => {
+          state.plate.width = sanitizeDimension(dom.plateWidthInput.value, 64);
+          state.plate.height = sanitizeDimension(dom.plateHeightInput.value, 64);
+          dom.plateWidthInput.value = state.plate.width;
+          dom.plateHeightInput.value = state.plate.height;
+          if (dom.telemetryPlate) {
+            dom.telemetryPlate.textContent = `${state.plate.width}×${state.plate.height}`;
+          }
+          saveToLocalStorage();
+          requestRender();
+        };
+
+        dom.plateWidthInput.addEventListener('change', handlePlateSizeChange);
+        dom.plateHeightInput.addEventListener('change', handlePlateSizeChange);
+
+        document.querySelectorAll('.plate-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const spec = btn.getAttribute('data-plate-size') || '64x64';
+            const [pw, ph] = spec.split('x').map(Number);
+            state.plate.width = sanitizeDimension(pw, 64);
+            state.plate.height = sanitizeDimension(ph, 64);
+            dom.plateWidthInput.value = state.plate.width;
+            dom.plateHeightInput.value = state.plate.height;
+            if (dom.telemetryPlate) {
+              dom.telemetryPlate.textContent = `${state.plate.width}×${state.plate.height}`;
+            }
+            fitBaseplateToView();
+            saveToLocalStorage();
+            showToast(`Baseplate set to ${state.plate.width}×${state.plate.height}.`);
+          });
+        });
+
+        dom.plateColorInput.addEventListener('input', () => {
+          state.plate.color = sanitizeHexColor(dom.plateColorInput.value, '#ffffff');
+          dom.plateColorHex.textContent = state.plate.color.toUpperCase();
+          saveToLocalStorage();
+          requestRender();
+        });
+
+        // Selected piece editor controls
+        renderColorSwatches(dom.editColorSwatches, (hex) => {
+          const piece = getSelectedPiece();
+          if (!piece) return;
+          piece.color = hex;
+          dom.editPieceColor.value = hex;
+          dom.editPieceColorHex.textContent = hex.toUpperCase();
+          saveToLocalStorage();
+          syncLayersList();
+          requestRender();
+        });
+
+        dom.editPieceLabel.addEventListener('input', () => {
+          const piece = getSelectedPiece();
+          if (!piece) return;
+          piece.label = dom.editPieceLabel.value.slice(0, 80);
+          saveToLocalStorage();
+          syncLayersList();
+          requestRender();
+        });
+
+        const applySelectedGeometryEdit = () => {
+          const piece = getSelectedPiece();
+          if (!piece) return;
+          piece.x = sanitizeCoord(dom.editPieceX.value, piece.x);
+          piece.y = sanitizeCoord(dom.editPieceY.value, piece.y);
+          piece.w = sanitizeDimension(dom.editPieceW.value, piece.w);
+          piece.h = sanitizeDimension(dom.editPieceH.value, piece.h);
+          dom.selectedIdBadge.textContent = `${piece.w}×${piece.h}`;
+          saveToLocalStorage();
+          syncLayersList();
+          requestRender();
+        };
+
+        dom.editPieceX.addEventListener('change', applySelectedGeometryEdit);
+        dom.editPieceY.addEventListener('change', applySelectedGeometryEdit);
+        dom.editPieceW.addEventListener('change', applySelectedGeometryEdit);
+        dom.editPieceH.addEventListener('change', applySelectedGeometryEdit);
+
+        dom.makeSquareBtn.addEventListener('click', () => {
+          const piece = getSelectedPiece();
+          if (!piece) return;
+          const size = sanitizeDimension(dom.editPieceW.value, piece.w);
+          piece.w = size;
+          piece.h = size;
+          dom.editPieceW.value = size;
+          dom.editPieceH.value = size;
+          dom.selectedIdBadge.textContent = `${piece.w}×${piece.h}`;
+          saveToLocalStorage();
+          syncLayersList();
+          requestRender();
+        });
+
+        dom.editPieceColor.addEventListener('input', () => {
+          const piece = getSelectedPiece();
+          if (!piece) return;
+          piece.color = sanitizeHexColor(dom.editPieceColor.value, piece.color);
+          dom.editPieceColorHex.textContent = piece.color.toUpperCase();
+          saveToLocalStorage();
+          syncLayersList();
+          requestRender();
+        });
+
+        dom.bringFrontBtn.addEventListener('click', () => {
+          if (state.selectedId) bringPieceToFront(state.selectedId);
+        });
+
+        dom.sendBackBtn.addEventListener('click', () => {
+          if (state.selectedId) sendPieceToBack(state.selectedId);
+        });
+
+        dom.duplicatePieceBtn.addEventListener('click', () => {
+          if (state.selectedId) duplicatePiece(state.selectedId);
+        });
+
+        dom.deletePieceBtn.addEventListener('click', () => {
+          if (state.selectedId) deletePiece(state.selectedId);
+        });
+
+        // Canvas quick toggles
+        dom.snapToggleBtn.addEventListener('click', () => {
+          state.settings.snapToGrid = !state.settings.snapToGrid;
+          updateToggleButtonStyles();
+          saveToLocalStorage();
+          showToast(state.settings.snapToGrid ? 'Grid snapping enabled.' : 'Grid snapping turned off.');
+        });
+
+        dom.gridToggleBtn.addEventListener('click', () => {
+          state.settings.showGrid = !state.settings.showGrid;
+          updateToggleButtonStyles();
+          saveToLocalStorage();
+          requestRender();
+        });
+
+        dom.labelsToggleBtn.addEventListener('click', () => {
+          state.settings.showLabels = !state.settings.showLabels;
+          updateToggleButtonStyles();
+          saveToLocalStorage();
+          requestRender();
+        });
+
+        // Zoom & Fit controls
+        dom.zoomInBtn.addEventListener('click', () => {
+          setZoomAroundPoint(state.view.zoom * 1.25);
+        });
+
+        dom.zoomOutBtn.addEventListener('click', () => {
+          setZoomAroundPoint(state.view.zoom / 1.25);
+        });
+
+        dom.zoomResetBtn.addEventListener('click', () => {
+          fitBaseplateToView();
+        });
+
+        dom.fitBaseplateBtn.addEventListener('click', () => {
+          fitBaseplateToView();
+        });
+
+        // Export / Import / Clear All
+        dom.exportJsonBtn.addEventListener('click', exportLayoutAsJson);
+
+        dom.importJsonInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const parsed = JSON.parse(String(ev.target.result || ''));
+              applyImportedData(parsed, true);
+            } catch (err) {
+              console.error('Import JSON error:', err);
+              showToast('Invalid JSON file.');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        dom.clearAllBtn.addEventListener('click', () => {
+          if (state.pieces.length === 0) {
+            showToast('Baseplate already has no pieces.');
+            return;
+          }
+          dom.confirmClearBar.classList.remove('hidden');
+        });
+
+        dom.confirmClearNo.addEventListener('click', () => {
+          dom.confirmClearBar.classList.add('hidden');
+        });
+
+        dom.confirmClearYes.addEventListener('click', () => {
+          dom.confirmClearBar.classList.add('hidden');
+          state.pieces = [];
+          state.selectedId = null;
+          syncAllControlsFromState();
+          saveToLocalStorage();
+          requestRender();
+          showToast('Cleared all pieces.');
+        });
+
+        // Pointer & Wheel events on canvas
+        dom.canvas.addEventListener('pointerdown', handlePointerDown);
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        dom.canvas.addEventListener('wheel', handleWheel, { passive: false });
+        window.addEventListener('keydown', handleKeyDown);
+      }
+
+      // =========================================================================
+      // INITIALIZATION
+      // =========================================================================
+      function init() {
+        loadFromLocalStorage();
+        syncAllControlsFromState();
+        bindEvents();
+        resizeCanvasToContainer();
+
+        // If no saved view zoom was previously set, fit baseplate nicely
+        if (!localStorage.getItem(STORAGE_KEY)) {
+          fitBaseplateToView();
+        } else {
+          requestRender();
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
   </script>
 </body>
 </html>
